@@ -16,18 +16,18 @@ implement MCP Apps render it inline; text-only clients get the summary.
 
 Runs on macOS, Linux and Windows. Needs Node 20 or newer.
 
-**One command (macOS and Linux).** Nothing to download, unzip or approve — Terminal fetches the
-current copy, then `setup.sh` installs, builds and starts the server. macOS's "Not Opened" dialog
-cannot appear: Terminal's own downloads carry no quarantine flag, and `~/canvas` is outside the
-folders macOS guards.
+**One command (macOS and Linux).** No clicking, no manual unzip, no approval — Terminal fetches
+the current copy, then `setup.sh` installs, builds and starts the server. macOS's "Not Opened"
+dialog cannot appear: Terminal's own downloads carry no quarantine flag, and `~/canvas` is outside
+the folders macOS guards.
 
 ```bash
 mkdir -p ~/canvas && curl -fsSL https://codeload.github.com/ninjasam111411/New-Ui/zip/refs/heads/main -o ~/canvas/canvas.zip && unzip -q -o ~/canvas/canvas.zip -d ~/canvas && bash ~/canvas/New-Ui-main/setup.sh
 ```
 
 It installs to `~/canvas/New-Ui-main`. To update later, stop the server with Ctrl+C and run the
-same line again: it overwrites the files and reuses `node_modules`. Flags go at the end
-(`... setup.sh --port 3001`), and `rm -rf ~/canvas` removes the install.
+same line again: it replaces the files the zip contains and reuses `node_modules`. Flags go at
+the end (`... setup.sh --port 3001`), and `rm -rf ~/canvas` removes the install.
 
 **Already unzipped, or prefer your own folder?** In that folder (type `cd`, a space, then drag the
 folder into Terminal):

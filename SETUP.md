@@ -19,9 +19,10 @@ No API keys, no database, no accounts. Works on macOS, Linux and Windows.
 
 ## 2. Get it running (one file)
 
-Unpack the zip, then start it from Terminal — this is the path that always works. Get into the
-folder first: type `cd` and a space, drag the folder from Finder into the Terminal window, press
-Return. Then:
+The fastest route needs no folder at all: [README's Quick start](README.md#quick-start) has one
+line that fetches the current copy into `~/canvas` and runs it. If the folder is already on your
+Mac, this is the path that always works: get into the folder first, type `cd` and a space, drag the
+folder from Finder into the Terminal window, press Return. Then:
 
 ```bash
 bash setup.sh
@@ -119,14 +120,16 @@ unsigned, as every shell script downloaded from GitHub is. Three ways past it, e
 The dialog's **Move to Trash** button only deletes the launcher; `setup.sh` and the rest of the
 folder keep working. `bash setup.sh` clears the download flag from both `setup.sh` and
 `setup-macos.command`, so the next double-click opens normally. No execute permission is needed
-either, and `node setup.mjs` does the same thing. A zip from before this change has neither file:
-run `node setup.mjs` in that folder, or download the current zip.
+either, and `node setup.mjs` does the same thing. A zip from before this change has no
+`setup.sh` (older zips still carry `setup-macos.command`): run `node setup.mjs` in that folder, or
+download the current zip.
 
 **One command can do all of it.** The line in [README's Quick start](README.md#quick-start) fetches
 the current `main` into `~/canvas/New-Ui-main` and runs `setup.sh`, which runs `setup.mjs`. That
 copy never gets the download flag, and `~/canvas` is outside the folders macOS guards, so there is
-no approval, no unzip step and no drag. Stop a running server with Ctrl+C before re-running the
-line to update; flags go at its end (`... setup.sh --port 3001`), and `rm -rf ~/canvas` removes it.
+no approval, no manual unzip and no drag. Stop a running server with Ctrl+C before re-running
+the line to update; flags go at its end (`... setup.sh --port 3001`), and `rm -rf ~/canvas` removes
+it.
 
 ### The three URLs
 
