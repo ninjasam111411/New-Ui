@@ -88,8 +88,10 @@ rebuilds. The console, the endpoint and the port stay the same.
 The console page shows the same version under **System software**, with **Check again** and a copy
 button for the update command.
 
-Stop a running server with Ctrl+C before `node setup.mjs --update`: it replaces files the server
-is reading. The question at startup comes before the server starts, so answering it there is safe.
+If a new version does not build, Canvas puts the previous one back, keeps starting on it, and skips
+that release until a newer one is out. Stop a running server with Ctrl+C before
+`node setup.mjs --update`: it replaces files the server is reading. The question at startup comes
+before the server starts, so answering it there is safe.
 
 ## Connect
 

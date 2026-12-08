@@ -29,6 +29,7 @@ import {
   CONFIG_FILE,
   readConfig,
   readManifest,
+  restoreBackup,
   writeConfig,
 } from "./scripts/update.mjs";
 
@@ -173,7 +174,11 @@ if (flag("--update")) {
   console.log(`\n${bold(`Canvas ${state.current} → ${state.latest}`)}`);
   const result = await updateNow(state);
   if (!result) process.exit(1);
-  relaunch({ extra: ["--no-dev"], dependenciesChanged: result.dependenciesChanged });
+  relaunch({
+    extra: ["--no-dev"],
+    dependenciesChanged: result.dependenciesChanged,
+    rollback: { dir: result.backupPath, version: state.current },
+  });
 }
 
 function fail(message, hint) {
@@ -282,7 +287,7 @@ function awaitQuestion(prompt) {
   });
 }
 
-function runSync(args, what) {
+function runCommand(args, what) {
   // `shell: true` with an args array is deprecated (DEP0190), so a shell gets one command string.
   const result = plan.shell
     ? spawnSync([plan.npm, ...args].join(" "), {
@@ -292,15 +297,52 @@ function runSync(args, what) {
         shell: true,
       })
     : spawnSync(plan.npm, args, { cwd: root, stdio: "inherit", env: process.env });
-  if (result.error) fail(`Could not run ${plan.npm} ${args.join(" ")} — ${what}`, result.error.message);
-  if (result.status !== 0) {
-    fail(
-      `${plan.npm} ${args.join(" ")} exited with ${result.status ?? result.signal}.`,
-      chosen.key === "windows"
-        ? "Close every program holding this folder, then run setup-windows.cmd again."
-        : "Check that npm is on your PATH (`npm -v`), then run this again.",
-    );
+  if (result.error) {
+    console.error(`\n${red("✗")} Could not run ${plan.npm} ${args.join(" ")} — ${what}`);
+    console.error(`  ${dim(result.error.message)}`);
+    return 1;
   }
+  return result.status ?? 1;
+}
+
+function runSync(args, what) {
+  if (runCommand(args, what) === 0) return;
+  fail(
+    `${plan.npm} ${args.join(" ")} exited with an error.`,
+    chosen.key === "windows"
+      ? "Close every program holding this folder, then run setup-windows.cmd again."
+      : "Check that npm is on your PATH (`npm -v`), then run this again.",
+  );
+}
+
+/**
+ * Build, and put the previous release back if this one does not build. An
+ * update that installs something broken is worse than no update: it would fail
+ * on every start, and automatic updates would keep doing it.
+ */
+async function buildWithRollback() {
+  if (runCommand(["run", "build"], "build") === 0) return true;
+
+  const backupPath = process.env.CANVAS_ROLLBACK_DIR;
+  const previous = process.env.CANVAS_ROLLBACK_VERSION;
+  if (!backupPath || !previous) return false;
+
+  console.log(`\n${red("✗")} ${VERSION} did not build, so Canvas is going back to ${previous}.`);
+  try {
+    await restoreBackup(root, backupPath);
+  } catch (error) {
+    console.error(dim(`  Could not restore the previous files: ${error instanceof Error ? error.message : error}`));
+    return false;
+  }
+
+  // Do not offer this release again until there is a newer one.
+  await writeConfig(root, { skipVersion: VERSION });
+
+  if (runCommand(["run", "build"], "build") !== 0) return false;
+  console.log(
+    `${green("✓")} ${previous} builds again. ${VERSION} will be skipped until a newer version is out.`,
+  );
+  return true;
 }
 
 /* ------------------------------------------------------- 3b. Updating */
@@ -337,10 +379,22 @@ async function updateNow(state) {
 async function offerUpdate(state) {
   const config = await readConfig(root);
 
+  if (config.skipVersion === state.latest) {
+    console.log(
+      `   ${dim(`${state.latest} failed to build last time — staying on ${state.current} until a newer one is out`)}`,
+    );
+    return;
+  }
+
   if (config.autoUpdate === true) {
     console.log(`   ${dim("updating automatically — turn this off with: node setup.mjs --auto-update off")}`);
     const result = await updateNow(state);
-    if (result) relaunch({ dependenciesChanged: result.dependenciesChanged });
+    if (result) {
+      relaunch({
+        dependenciesChanged: result.dependenciesChanged,
+        rollback: { dir: result.backupPath, version: state.current },
+      });
+    }
     return;
   }
 
@@ -363,7 +417,12 @@ async function offerUpdate(state) {
   }
   if (answer === "y" || answer === "a") {
     const result = await updateNow(state);
-    if (result) relaunch({ dependenciesChanged: result.dependenciesChanged });
+    if (result) {
+      relaunch({
+        dependenciesChanged: result.dependenciesChanged,
+        rollback: { dir: result.backupPath, version: state.current },
+      });
+    }
     return;
   }
   console.log(`   ${dim("not now — the same question comes back next time")}`);
@@ -374,7 +433,7 @@ async function offerUpdate(state) {
  * the flags and the build steps can all change in an update, so nothing older
  * than the new files should finish the job.
  */
-function relaunch({ extra = [], dependenciesChanged = false } = {}) {
+function relaunch({ extra = [], dependenciesChanged = false, rollback = null } = {}) {
   // A release that changed the dependencies has to install them, even when the
   // caller asked to skip the install on the way in.
   const args = argv.filter((arg) => arg !== "--update" && !(dependenciesChanged && arg === "--skip-install"));
@@ -387,7 +446,13 @@ function relaunch({ extra = [], dependenciesChanged = false } = {}) {
   const result = spawnSync(process.execPath, [resolve(root, "setup.mjs"), ...args], {
     cwd: root,
     stdio: "inherit",
-    env: process.env,
+    env: rollback?.dir
+      ? {
+          ...process.env,
+          CANVAS_ROLLBACK_DIR: rollback.dir,
+          CANVAS_ROLLBACK_VERSION: rollback.version,
+        }
+      : process.env,
   });
   if (result.error) {
     fail("Canvas updated, but could not restart itself.", "Run the same command again.");
@@ -415,7 +480,9 @@ if (!flag("--skip-install")) {
 }
 
 heading("Building the widget, the Worker and the console");
-runSync(["run", "build"], "build");
+if (!(await buildWithRollback())) {
+  fail("The build failed.", "Fix the error above, then run this again.");
+}
 
 const seconds = Math.round((Date.now() - startedAt) / 1000);
 console.log(`\n${green("✓")} Installed and built in ${seconds}s with the ${bold(plan.name)} path.`);

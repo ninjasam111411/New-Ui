@@ -156,9 +156,9 @@ export async function checkForUpdate(root, options = {}) {
       if (!latest) throw new Error("no version in the remote package.json");
 
       return {
-        ...urls,
         current,
         latest,
+        zipUrl: urls.zipUrl,
         updateAvailable: compareVersions(latest, current) > 0,
       };
     } catch (error) {
@@ -166,7 +166,13 @@ export async function checkForUpdate(root, options = {}) {
     }
   }
 
-  return { ...urls, current, latest: null, updateAvailable: false, error: reason(lastError) };
+  return {
+    current,
+    latest: null,
+    zipUrl: urls.zipUrl,
+    updateAvailable: false,
+    error: reason(lastError),
+  };
 }
 
 function extract(zipPath, destination) {
@@ -201,6 +207,11 @@ async function onlyFolder(directory) {
   const folders = entries.filter((entry) => entry.isDirectory());
   if (folders.length !== 1) throw new Error("the download did not look like a Canvas folder");
   return join(directory, folders[0].name);
+}
+
+/** Put every file an update replaced back the way it was. */
+export async function restoreBackup(root, backupPath) {
+  await cp(backupPath, root, { recursive: true, force: true });
 }
 
 /** Keep the newest few backup folders: an update should not fill the disk. */
@@ -290,6 +301,7 @@ export async function applyUpdate(root, options = {}) {
     const backupRoot = join(root, ".canvas-backups", `${manifest.version ?? "0.0.0"}-${Date.now()}`);
     let filesUpdated = 0;
     let filesBackedUp = 0;
+    let filesSaved = 0;
     await cp(source, root, {
       recursive: true,
       force: true,
@@ -308,13 +320,13 @@ export async function applyUpdate(root, options = {}) {
           const current = join(root, relative(source, path));
           const currentBytes = readFileSync(current);
           if (currentBytes.equals(readFileSync(path))) return false;
-          // The released file differs. Keep the user's copy before overwriting it.
-          if (!NO_BACKUP.has(name)) {
-            const rescued = join(backupRoot, relative(source, path));
-            mkdirSync(dirname(rescued), { recursive: true });
-            copyFileSync(current, rescued);
-            filesBackedUp += 1;
-          }
+          // The released file differs. Keep the copy that is about to be replaced:
+          // it is the user's edit, and it is what a rollback puts back.
+          const rescued = join(backupRoot, relative(source, path));
+          mkdirSync(dirname(rescued), { recursive: true });
+          copyFileSync(current, rescued);
+          filesSaved += 1;
+          if (!NO_BACKUP.has(name)) filesBackedUp += 1;
         } catch {
           // Not there yet, or unreadable: copy it.
         }
@@ -322,17 +334,17 @@ export async function applyUpdate(root, options = {}) {
         return true;
       },
     });
-    if (filesBackedUp > 0) await pruneBackups(root, 3);
+    if (filesSaved > 0) await pruneBackups(root, 3);
 
     const after = await readFile(resolve(root, "package.json"), "utf8");
 
     return {
       previousVersion: String(manifest.version ?? "0.0.0"),
       version: String(incoming.version ?? latest ?? "0.0.0"),
-      bytes: bytes.length,
       filesUpdated,
       filesBackedUp,
-      backupDir: filesBackedUp > 0 ? relative(root, backupRoot) : "",
+      backupDir: filesSaved > 0 ? relative(root, backupRoot) : "",
+      backupPath: filesSaved > 0 ? backupRoot : "",
       dependenciesChanged: dependencies(before) !== dependencies(after),
     };
   } finally {

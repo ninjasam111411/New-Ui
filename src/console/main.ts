@@ -124,7 +124,7 @@ async function checkUpdates(): Promise<void> {
 
     if (!isNewer(latest, CANVAS_VERSION)) {
       setSystem("ok", "up to date");
-      systemNote.textContent = `Canvas ${CANVAS_VERSION} is the newest version. An update replaces the files a release ships, keeps node_modules and rebuilds in place.`;
+      systemNote.textContent = `Canvas ${CANVAS_VERSION} is the newest version. Future versions install from here — no new zip. An update replaces the files a release ships, keeps node_modules and rebuilds in place.`;
       return;
     }
 
