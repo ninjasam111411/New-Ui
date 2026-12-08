@@ -2,6 +2,7 @@
  * Console page: live preview, spec editor, client instructions and a real
  * handshake against /mcp so anyone can check the server from the same page.
  */
+import { CANVAS_REPO, CANVAS_VERSION } from "../generated/version";
 import { renderView } from "../view/render";
 import { PRESETS, type PresetKey } from "../view/samples";
 
@@ -42,11 +43,116 @@ async function checkHealth(): Promise<void> {
         : "canvas";
     health.textContent = `${name} live`;
     health.dataset.state = "ok";
+    // The server knows the version it was built from; prefer it over the constant.
+    if (typeof data === "object" && data !== null && "version" in data) {
+      const reported = String((data as { version: unknown }).version);
+      if (reported) systemVersion.textContent = `v${reported}`;
+    }
   } catch {
     health.textContent = "offline";
     health.dataset.state = "error";
   }
 }
+
+/* ------------------------------------------------------- system software */
+
+const systemVersion = must<HTMLElement>("#system-version");
+const systemState = must<HTMLElement>("#system-state");
+const systemNote = must<HTMLElement>("#system-note");
+const systemCheck = must<HTMLButtonElement>("#system-check");
+const systemCopy = must<HTMLButtonElement>("#system-copy");
+
+systemVersion.textContent = `v${CANVAS_VERSION}`;
+
+function setSystem(state: "idle" | "pending" | "ok" | "error", label: string): void {
+  systemState.dataset.state = state;
+  systemState.textContent = label;
+}
+
+function inlineCode(text: string): HTMLElement {
+  const element = document.createElement("code");
+  element.textContent = text;
+  return element;
+}
+
+/** Mirrors compareVersions in scripts/update.mjs: numeric parts, missing ones count as zero. */
+function isNewer(latest: string, current: string): boolean {
+  const parts = (value: string): number[] =>
+    value
+      .replace(/^v/i, "")
+      .split(/[-+]/)[0]!
+      .split(".")
+      .map((part) => Number.parseInt(part, 10) || 0);
+  const next = parts(latest);
+  const now = parts(current);
+  for (let index = 0; index < Math.max(next.length, now.length); index += 1) {
+    const one = next[index] ?? 0;
+    const other = now[index] ?? 0;
+    if (one !== other) return one > other;
+  }
+  return false;
+}
+
+async function checkUpdates(): Promise<void> {
+  systemCheck.disabled = true;
+  systemCopy.hidden = true;
+  setSystem("pending", "checking");
+  systemNote.textContent = "Asking GitHub for the current version…";
+
+  if (!isHttp) {
+    setSystem("idle", "static preview");
+    systemNote.textContent = "Open Canvas from the server to check for updates.";
+    systemCheck.disabled = false;
+    return;
+  }
+
+  try {
+    const response = await fetch(
+      `https://raw.githubusercontent.com/${CANVAS_REPO}/main/package.json?t=${Date.now()}`,
+      { cache: "no-store" },
+    );
+    if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
+    const remote: unknown = await response.json();
+    const latest =
+      typeof remote === "object" && remote !== null && "version" in remote
+        ? String((remote as { version: unknown }).version)
+        : "";
+    if (!latest) throw new Error("no version in the reply");
+
+    if (!isNewer(latest, CANVAS_VERSION)) {
+      setSystem("ok", "up to date");
+      systemNote.textContent = `Canvas ${CANVAS_VERSION} is the newest version. An update replaces the files a release ships, keeps node_modules and rebuilds in place.`;
+      return;
+    }
+
+    setSystem("pending", `${latest} available`);
+    systemNote.replaceChildren(
+      document.createTextNode(`Canvas ${latest} is out. In Terminal, in this folder: `),
+      inlineCode("node setup.mjs --update"),
+      document.createTextNode(" — or turn on automatic updates with "),
+      inlineCode("node setup.mjs --auto-update on"),
+      document.createTextNode("."),
+    );
+    systemCopy.hidden = false;
+  } catch (error) {
+    setSystem("idle", "could not check");
+    systemNote.replaceChildren(
+      document.createTextNode(
+        `Could not reach GitHub${error instanceof Error ? ` (${error.message})` : ""}. Update from Terminal with `,
+      ),
+      inlineCode("node setup.mjs --update"),
+      document.createTextNode("."),
+    );
+  } finally {
+    systemCheck.disabled = false;
+  }
+}
+
+systemCheck.addEventListener("click", () => void checkUpdates());
+systemCopy.addEventListener("click", async () => {
+  const ok = await copyText("node setup.mjs --update");
+  flash(systemCopy, ok ? "Copied" : "Select + copy");
+});
 
 /* ------------------------------------------------------------------- copy */
 
@@ -268,7 +374,7 @@ probeButton.addEventListener("click", async () => {
       {
         protocolVersion: "2025-06-18",
         capabilities: {},
-        clientInfo: { name: "canvas-console", version: "1.0.0" },
+        clientInfo: { name: "canvas-console", version: CANVAS_VERSION },
       },
       1,
     );
@@ -310,3 +416,4 @@ probeButton.addEventListener("click", async () => {
 markPreset();
 setSpec(PRESETS.launch.view);
 void checkHealth();
+void checkUpdates();

@@ -25,9 +25,9 @@ outside the folders macOS guards.
 mkdir -p ~/canvas && curl -fsSL https://codeload.github.com/ninjasam111411/New-Ui/zip/refs/heads/main -o ~/canvas/canvas.zip && unzip -q -o ~/canvas/canvas.zip -d ~/canvas && bash ~/canvas/New-Ui-main/setup.sh
 ```
 
-It installs to `~/canvas/New-Ui-main`. To update later, stop the server with Ctrl+C and run the
-same line again: it replaces the files the zip contains and reuses `node_modules`. Flags go at
-the end (`... setup.sh --port 3001`), and `rm -rf ~/canvas` removes the install.
+It installs to `~/canvas/New-Ui-main`. That is the last download: from then on Canvas updates
+itself (see [Updates](#updates)). Flags go at the end (`... setup.sh --port 3001`), and
+`rm -rf ~/canvas` removes the install.
 
 **Already unzipped, or prefer your own folder?** In that folder (type `cd`, a space, then drag the
 folder into Terminal):
@@ -45,7 +45,50 @@ Security routes, the zip commands and the double-click table.
 Install and serve are one file, `setup.mjs`, with `npm` on macOS/Linux and `npm.cmd` on Windows;
 `setup.sh` and `setup-windows.cmd` only pin the path. The server starts on
 <http://localhost:3000> unless you pass `--port` or `--no-dev`. Flags: `--macos` / `--windows`,
-`--port 3001`, `--skip-install`, `--no-dev`; full walkthrough in [SETUP.md](SETUP.md).
+`--port 3001`, `--skip-install`, `--no-dev`, plus the [update flags](#updates); full walkthrough in
+[SETUP.md](SETUP.md).
+
+## Updates
+
+Canvas asks GitHub for the current version every time it starts and prints what it found, so the
+zip is a one-time download:
+
+```
+◍  Canvas — an MCP App server
+
+   system software   v1.1.0
+   update check      ✓ up to date
+```
+
+When a newer release exists it adds one line and one question, one keypress each:
+
+```
+   update check      1.1.1 available
+
+   Update to 1.1.1 now?  [y] yes  [n] not now  [a] always
+```
+
+- **y** updates now, then starts the server.
+- **n** starts the server on the version you have; the question returns next time.
+- **a** updates now and on every start after it, without asking again.
+
+An update happens inside the folder you already installed: it replaces the files a release ships,
+keeps `node_modules` and anything you added, reinstalls only when the dependencies changed, and
+rebuilds. The console, the endpoint and the port stay the same.
+
+| Command | Does |
+| --- | --- |
+| `node setup.mjs --check` | print the version and whether a newer one exists |
+| `node setup.mjs --update` | update and rebuild, then stop (start it as usual) |
+| `node setup.mjs --auto-update on` / `off` | update on every start, or ask first |
+| `node setup.mjs --version` | print just the version |
+| `node setup.mjs --no-update-check` | skip the check for this run |
+
+The console page shows the same version under **System software**, with **Check again** and a copy
+button for the update command.
+
+Stop a running server with Ctrl+C before `node setup.mjs --update`: it replaces files the server
+is reading. The question at startup comes before the server starts, so answering it there is safe.
 
 ## Connect
 
@@ -85,6 +128,8 @@ Blocks: `heading`, `text`, `stats`, `card`, `table`, `chart`, `actions`, `form`.
 | Command | Does |
 | --- | --- |
 | `npm run setup` | Same as `node setup.mjs`: install, build, start |
+| `npm run update` | Update to the newest version, then rebuild |
+| `npm run check-update` | Print the version and whether a newer one exists |
 | `npm run dev` | Build, then serve on port 3000 (`0.0.0.0` on macOS/Linux, localhost on Windows) |
 | `npm run build` | Bundle widget, Worker and console; typecheck |
 | `npm run typecheck` | Generate the widget module, then `tsc --noEmit` |

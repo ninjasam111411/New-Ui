@@ -77,12 +77,57 @@ endpoint, and a **Test endpoint** button.
 Click **Test endpoint**. A healthy server answers with:
 
 ```
-initialize      → canvas 1.0.0 · protocol 2025-06-18
+initialize      → canvas 1.1.0 · protocol 2025-06-18
 tools/list      → render_ui, describe_blocks, canvas_event
 resources/read  → text/html;profile=mcp-app · ~23 kB
 ```
 
 If you see that, the MCP server is working. The UI is the `ui://canvas/view.html` resource.
+
+### Updating
+
+Every start asks GitHub for the current version and prints it, so the zip is a one-time download:
+
+```
+◍  Canvas — an MCP App server
+
+   system software   v1.1.0
+   update check      ✓ up to date
+```
+
+With a newer release it adds one line and one question:
+
+```
+   update check      1.1.1 available
+
+   Update to 1.1.1 now?  [y] yes  [n] not now  [a] always
+```
+
+`y` updates and starts the server, `n` starts what you have and asks again next time, and `a`
+updates now and on every start afterwards. `a` writes `.canvas-config.json` in the Canvas folder;
+`node setup.mjs --auto-update off` puts the question back.
+
+| Command | Does |
+| --- | --- |
+| `node setup.mjs --check` | print the version and whether a newer one exists |
+| `node setup.mjs --update` | update and rebuild, then stop |
+| `node setup.mjs --auto-update on` / `off` | update on every start, or ask first |
+| `node setup.mjs --version` | print just the version |
+| `node setup.mjs --no-update-check` | skip the check for this run |
+
+An update is the zip GitHub builds for a browser download, unpacked over the folder you installed
+in. `node_modules`, `.canvas-config.json` and files you added are kept; `package.json` and the
+source are replaced; `npm install` runs only when the dependencies changed. Then the build runs and
+setup restarts itself, so the version that starts is the new one. Nothing lands in Downloads, so
+there is no download flag and no Gatekeeper dialog.
+
+The console page shows the same version under **System software**, with a **Check again** button.
+That page can report an update but not install one: a browser cannot rebuild the server, so the
+install stays in Terminal, where your files are.
+
+Stop a running server with Ctrl+C before `node setup.mjs --update`, because it replaces files the
+server is reading. The question at startup comes before the server starts, so answering it there
+is safe.
 
 ### Windows notes
 
@@ -254,6 +299,8 @@ setup-macos.command     macOS double-click wrapper for setup.sh
 setup-windows.cmd       Windows double-click wrapper for setup.mjs
 scripts/dev.mjs         Dev launcher: platform bind address and port
 scripts/stop-child.mjs  One shutdown path: kills the whole process tree on Windows
+scripts/update.mjs      Version check, download and the in-place update
+.canvas-config.json     Your update preference (created when you choose one)
 ```
 
 `npm run build` does five things: bundles the widget, inlines it into its HTML shell, emits
@@ -319,6 +366,8 @@ connector at **No sign-in** and add an `Authorization: Bearer <token>` request h
 | Widget renders "no host" | The HTML was opened directly in a browser | It only works inside an MCP App host |
 | Widget is blank in Claude | Tool result had no `view` | Ask again; check `tools/call` output with curl |
 | `npm run dev` port busy | Something else owns 3000 | `node setup.mjs --port 3001`, or stop the other process |
+| Update check prints **could not reach GitHub** | No network, a proxy, or GitHub is down | Canvas starts normally; `node setup.mjs --update` once you are back online |
+| **Update failed** | The download host had not caught up with the push | Nothing was changed; run `node setup.mjs --update` again in a minute |
 | Windows: `spawn npm ENOENT` | `npm.cmd` run without a shell | Use `setup-windows.cmd` or `node setup.mjs --windows` |
 | macOS: **“setup-macos.command” Not Opened — Apple could not verify …** | Gatekeeper on the downloaded, unsigned script | `cd` into the folder and run `bash setup.sh` (never vetted this way), or `xattr -d com.apple.quarantine setup-macos.command` |
 | macOS: `Operation not permitted` in Terminal | Terminal is not allowed to read that folder | System Settings → Privacy & Security → Files and Folders → Terminal → enable Downloads, Desktop or Documents, then retry |

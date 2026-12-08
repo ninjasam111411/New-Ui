@@ -46,6 +46,17 @@
             <span class="pill" id="health" data-state="pending">checking</span>
           </div>
 
+          <div class="system" aria-live="polite">
+            <div class="system-row">
+              <span class="system-label">System software</span>
+              <strong id="system-version"></strong>
+              <span class="pill" id="system-state" data-state="pending">checking</span>
+              <button class="btn btn-ghost" id="system-check" type="button">Check again</button>
+              <button class="btn btn-ghost" id="system-copy" type="button" hidden>Copy update command</button>
+            </div>
+            <p class="system-note" id="system-note">Updates install in place — no new zip to download.</p>
+          </div>
+
           <dl class="facts">
             <div><dt>Tools</dt><dd>3</dd></div>
             <div><dt>Auth</dt><dd>None</dd></div>

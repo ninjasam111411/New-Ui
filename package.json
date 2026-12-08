@@ -1,12 +1,18 @@
 {
   "name": "canvas-mcp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Canvas — an MCP App server that gives Claude, ChatGPT and any MCP host an interactive UI to draw and drive.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ninjasam111411/New-Ui.git"
+  },
   "scripts": {
     "setup": "node setup.mjs",
     "start": "node setup.mjs",
+    "update": "node setup.mjs --update",
+    "check-update": "node setup.mjs --check",
     "build": "node scripts/build.mjs && tsc --noEmit",
     "typecheck": "node scripts/build.mjs --types && tsc --noEmit",
     "dev": "npm run build && node scripts/dev.mjs",

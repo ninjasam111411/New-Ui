@@ -20,3 +20,6 @@ artifacts/
 
 canvas-mcp.zip
 .ziptest/
+
+# The update preference written by `node setup.mjs --auto-update`
+.canvas-config.json

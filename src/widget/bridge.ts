@@ -11,6 +11,8 @@
  * pulling the full SDK client into the iframe.
  */
 
+import { CANVAS_VERSION } from "../generated/version";
+
 const PROTOCOL_VERSION = "2026-01-26";
 
 type Id = number | string;
@@ -77,7 +79,7 @@ export class ViewBridge {
       const result = await this.request(
         "ui/initialize",
         {
-          appInfo: { name: "Canvas", version: "1.0.0" },
+          appInfo: { name: "Canvas", version: CANVAS_VERSION },
           appCapabilities: {},
           protocolVersion: PROTOCOL_VERSION,
         },

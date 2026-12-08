@@ -16,10 +16,11 @@ import { BLOCK_CHEATSHEET, SAMPLE_VIEW } from "../view/samples";
 import { BLOCK_TYPES } from "../view/constants";
 import { ViewSchema } from "../view/spec";
 import { summarizeView } from "../view/summarize";
+import { CANVAS_VERSION } from "../generated/version";
 import { WIDGET_HTML } from "../generated/widget-html";
 
 export const SERVER_NAME = "canvas";
-export const SERVER_VERSION = "1.0.0";
+export const SERVER_VERSION = CANVAS_VERSION;
 export const UI_URI = "ui://canvas/view.html";
 
 const INSTRUCTIONS = `Canvas gives you an interactive UI inside the conversation, not just text.
