@@ -18,8 +18,9 @@
  * matching helper (setup-macos.command, setup-windows.cmd) runs this file.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { stopChild } from "./scripts/stop-child.mjs";
@@ -174,10 +175,10 @@ if (flag("--update")) {
   console.log(`\n${bold(`Canvas ${state.current} → ${state.latest}`)}`);
   const result = await updateNow(state);
   if (!result) process.exit(1);
-  relaunch({
+  await relaunch({
     extra: ["--no-dev"],
     dependenciesChanged: result.dependenciesChanged,
-    rollback: { dir: result.backupPath, version: state.current },
+    rollback: { dir: result.backupPath, version: state.current, to: result.version },
   });
 }
 
@@ -320,8 +321,21 @@ function runSync(args, what) {
  * update that installs something broken is worse than no update: it would fail
  * on every start, and automatic updates would keep doing it.
  */
+function markBuilt() {
+  const marker = process.env.CANVAS_BUILD_MARKER;
+  if (!marker) return;
+  try {
+    writeFileSync(marker, VERSION);
+  } catch {
+    // A missing marker only costs a rollback attempt, never a working install.
+  }
+}
+
 async function buildWithRollback() {
-  if (runCommand(["run", "build"], "build") === 0) return true;
+  if (runCommand(["run", "build"], "build") === 0) {
+    markBuilt();
+    return true;
+  }
 
   const backupPath = process.env.CANVAS_ROLLBACK_DIR;
   const previous = process.env.CANVAS_ROLLBACK_VERSION;
@@ -339,6 +353,7 @@ async function buildWithRollback() {
   await writeConfig(root, { skipVersion: VERSION });
 
   if (runCommand(["run", "build"], "build") !== 0) return false;
+  markBuilt();
   console.log(
     `${green("✓")} ${previous} builds again. ${VERSION} will be skipped until a newer version is out.`,
   );
@@ -381,7 +396,7 @@ async function offerUpdate(state) {
 
   if (config.skipVersion === state.latest) {
     console.log(
-      `   ${dim(`${state.latest} failed to build last time — staying on ${state.current} until a newer one is out`)}`,
+      `   ${dim(`${state.latest} could not be installed last time — staying on ${state.current} until a newer one is out`)}`,
     );
     return;
   }
@@ -390,9 +405,9 @@ async function offerUpdate(state) {
     console.log(`   ${dim("updating automatically — turn this off with: node setup.mjs --auto-update off")}`);
     const result = await updateNow(state);
     if (result) {
-      relaunch({
+      await relaunch({
         dependenciesChanged: result.dependenciesChanged,
-        rollback: { dir: result.backupPath, version: state.current },
+        rollback: { dir: result.backupPath, version: state.current, to: result.version },
       });
     }
     return;
@@ -418,9 +433,9 @@ async function offerUpdate(state) {
   if (answer === "y" || answer === "a") {
     const result = await updateNow(state);
     if (result) {
-      relaunch({
+      await relaunch({
         dependenciesChanged: result.dependenciesChanged,
-        rollback: { dir: result.backupPath, version: state.current },
+        rollback: { dir: result.backupPath, version: state.current, to: result.version },
       });
     }
     return;
@@ -432,8 +447,14 @@ async function offerUpdate(state) {
  * Run setup again with the code that was just written to disk. The version,
  * the flags and the build steps can all change in an update, so nothing older
  * than the new files should finish the job.
+ *
+ * If the new version never gets as far as a successful build — a syntax error,
+ * a failed install, a broken build — the files that were replaced are put back
+ * and the previous version runs instead. The marker file is how this process
+ * can tell "the build worked, something later failed" (a busy port, say) from
+ * "the update itself is broken".
  */
-function relaunch({ extra = [], dependenciesChanged = false, rollback = null } = {}) {
+async function relaunch({ extra = [], dependenciesChanged = false, rollback = null } = {}) {
   // A release that changed the dependencies has to install them, even when the
   // caller asked to skip the install on the way in.
   const args = argv.filter((arg) => arg !== "--update" && !(dependenciesChanged && arg === "--skip-install"));
@@ -442,22 +463,54 @@ function relaunch({ extra = [], dependenciesChanged = false, rollback = null } =
     args.push("--skip-install");
   }
 
+  const marker = rollback?.dir ? join(tmpdir(), `canvas-built-${process.pid}-${Date.now()}`) : "";
+  const env = rollback?.dir
+    ? {
+        ...process.env,
+        CANVAS_ROLLBACK_DIR: rollback.dir,
+        CANVAS_ROLLBACK_VERSION: rollback.version,
+        ...(marker ? { CANVAS_BUILD_MARKER: marker } : {}),
+      }
+    : process.env;
+
   console.log(dim("\n   starting the new version …"));
-  const result = spawnSync(process.execPath, [resolve(root, "setup.mjs"), ...args], {
+  let child = spawnSync(process.execPath, [resolve(root, "setup.mjs"), ...args], {
     cwd: root,
     stdio: "inherit",
-    env: rollback?.dir
-      ? {
-          ...process.env,
-          CANVAS_ROLLBACK_DIR: rollback.dir,
-          CANVAS_ROLLBACK_VERSION: rollback.version,
-        }
-      : process.env,
+    env,
   });
-  if (result.error) {
+  if (child.error) {
     fail("Canvas updated, but could not restart itself.", "Run the same command again.");
   }
-  process.exit(result.status ?? 0);
+
+  const built = marker !== "" && existsSync(marker);
+  if (marker !== "") rmSync(marker, { force: true });
+
+  if ((child.status ?? 1) !== 0 && rollback?.dir && !built) {
+    console.error(`\n${red("✗")} ${rollback.to} could not install, so Canvas is going back to ${rollback.version}.`);
+    try {
+      await restoreBackup(root, rollback.dir);
+      await writeConfig(root, { skipVersion: rollback.to });
+    } catch (error) {
+      console.error(dim(`  Could not restore the previous files: ${error instanceof Error ? error.message : error}`));
+      process.exit(child.status ?? 1);
+    }
+    console.log(dim(`  Restored ${rollback.version}. ${rollback.to} will be skipped until a newer version is out.`));
+
+    const recovery = args.filter((arg) => arg !== "--skip-install");
+    if (existsSync(resolve(root, "node_modules"))) recovery.push("--skip-install");
+    console.log(dim("\n   starting the previous version …"));
+    child = spawnSync(process.execPath, [resolve(root, "setup.mjs"), ...recovery], {
+      cwd: root,
+      stdio: "inherit",
+      env: process.env,
+    });
+    if (child.error) {
+      fail("Canvas is back on the previous version, but could not restart itself.", "Run the same command again.");
+    }
+  }
+
+  process.exit(child.status ?? 0);
 }
 
 const startedAt = Date.now();

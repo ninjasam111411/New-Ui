@@ -339,7 +339,6 @@ export async function applyUpdate(root, options = {}) {
     const after = await readFile(resolve(root, "package.json"), "utf8");
 
     return {
-      previousVersion: String(manifest.version ?? "0.0.0"),
       version: String(incoming.version ?? latest ?? "0.0.0"),
       filesUpdated,
       filesBackedUp,

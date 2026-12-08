@@ -126,9 +126,9 @@ The console page shows the same version under **System software**, with a **Chec
 That page can report an update but not install one: a browser cannot rebuild the server, so the
 install stays in Terminal, where your files are.
 
-If the new version does not build, Canvas restores the files it replaced, builds the previous
-version again, and skips that release until a newer one is out — an update cannot leave you with
-a Canvas that will not start. Stop a running server with Ctrl+C before `node setup.mjs --update`,
+If the new version fails to install or build, Canvas restores the files it replaced, runs the
+previous version again, and skips that release until a newer one is out. Stop a running server
+with Ctrl+C before `node setup.mjs --update`,
 because it replaces files the server is reading. The question at startup comes before the server
 starts, so answering it there is safe.
 
