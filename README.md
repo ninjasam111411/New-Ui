@@ -38,8 +38,23 @@ cd ~/Downloads && unzip -o New-Ui-main.zip && cd New-Ui-main && bash setup.sh
 ```
 
 The folder you want contains `setup.sh` and `setup.mjs`. An older zip without `setup.sh`? Run
-`node setup.mjs` inside it, or download the current zip. If macOS blocks the double-click,
-`xattr -d com.apple.quarantine setup-macos.command` clears it — or just use `bash setup.sh`.
+`node setup.mjs` inside it, or download the current zip.
+
+**macOS says “setup-macos.command” Not Opened — Apple could not verify it?** That is Gatekeeper
+vetting double-clicks only; Terminal runs the same script without asking:
+
+```bash
+# type "bash ", drag setup.sh from the folder into Terminal, press Return
+bash ~/Downloads/canvas-mcp/setup.sh      # example path
+
+# or keep double-clicking: clear the download flag once
+cd ~/Downloads/canvas-mcp
+xattr -d com.apple.quarantine setup-macos.command
+```
+
+`bash setup.sh` clears that flag from both `setup.sh` and `setup-macos.command`, so the next
+double-click opens normally. Choosing **Move to Trash** only removes the launcher; the folder and
+`setup.sh` keep working. [SETUP.md](SETUP.md) has a no-download command too.
 
 Or double-click the file for your computer:
 

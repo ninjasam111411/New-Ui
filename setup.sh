@@ -18,6 +18,20 @@ case "$0" in
   *) cd . || exit 1 ;;
 esac
 
+# A downloaded .command carries macOS's quarantine flag; double-clicking it then shows
+# "Not Opened — Apple could not verify …". Running this script is not checked that way,
+# so drop the flag on the launchers here and the next double-click just works.
+if [ "$(uname -s 2>/dev/null)" = "Darwin" ] && command -v xattr >/dev/null 2>&1; then
+  for file in setup.sh setup-macos.command; do
+    [ -f "$file" ] || continue
+    if [ -n "$(xattr -p com.apple.quarantine "$file" 2>/dev/null)" ]; then
+      if xattr -d com.apple.quarantine "$file" 2>/dev/null; then
+        printf "  Cleared macOS's download flag on %s\n" "$file"
+      fi
+    fi
+  done
+fi
+
 # Finder and some launchers start with a bare PATH, so look where Node usually is.
 find_node() {
   command -v node >/dev/null 2>&1 && return 0

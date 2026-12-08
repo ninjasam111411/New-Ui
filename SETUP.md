@@ -92,11 +92,38 @@ If you see that, the MCP server is working. The UI is the `ui://canvas/view.html
 
 ### macOS notes
 
-- Double-click `setup-macos.command`. If macOS refuses ("cannot be opened"), right-click it →
-  **Open** → **Open** once, or run `chmod +x setup-macos.command` first. If it still refuses,
-  clear the download flag: `xattr -d com.apple.quarantine setup-macos.command`.
-- `bash setup.sh` in Terminal works regardless of permissions or Gatekeeper, and `node setup.mjs`
-  does the same thing.
+The dialog **“setup-macos.command” Not Opened — Apple could not verify … is free of malware** is
+Gatekeeper checking a file that came from the internet. It is not a code error: the script is
+unsigned, as every shell script downloaded from GitHub is. Three ways past it, easiest first:
+
+```bash
+# 1. Run it through Terminal. Gatekeeper only vets double-clicks, so this never shows it.
+#    Type bash and a space, drag setup.sh from the folder into Terminal, press Return.
+bash ~/Downloads/canvas-mcp/setup.sh      # example path
+```
+
+```bash
+# 2. Clear the download flag, then double-click as usual.
+cd ~/Downloads/canvas-mcp      # type cd, a space, then drag the folder into Terminal
+xattr -d com.apple.quarantine setup-macos.command
+```
+
+3. macOS 15 and later: dismiss the dialog, then **System Settings → Privacy & Security → Open
+   Anyway**, and confirm. Right-click → Open no longer bypasses this on macOS 15+.
+
+The dialog's **Move to Trash** button only deletes the launcher; `setup.sh` and the rest of the
+folder keep working. `bash setup.sh` clears the download flag from both `setup.sh` and
+`setup-macos.command`, so the next double-click opens normally. No execute permission is needed
+either, and `node setup.mjs` does the same thing.
+
+A copy Terminal downloads itself never gets the download flag, so it needs no unzip step and no
+approval — this fetches the current `main`, unpacks it and starts setup:
+
+```bash
+cd ~/Downloads
+curl -fsSL -o canvas.zip https://codeload.github.com/ninjasam111411/New-Ui/zip/refs/heads/main
+unzip -q canvas.zip && cd New-Ui-main && bash setup.sh
+```
 
 ### The three URLs
 
@@ -287,9 +314,8 @@ connector at **No sign-in** and add an `Authorization: Bearer <token>` request h
 | Widget is blank in Claude | Tool result had no `view` | Ask again; check `tools/call` output with curl |
 | `npm run dev` port busy | Something else owns 3000 | `node setup.mjs --port 3001`, or stop the other process |
 | Windows: `spawn npm ENOENT` | `npm.cmd` run without a shell | Use `setup-windows.cmd` or `node setup.mjs --windows` |
-| macOS: double-click does nothing, or a flash and close | Gatekeeper, no execute permission, or Node missing from Finder's PATH | Run `bash setup.sh` in Terminal; it prints the real error and stays open |
-| macOS: "cannot be opened" after downloading | Quarantine flag | `xattr -d com.apple.quarantine setup-macos.command`, or run `bash setup.sh` |
-| macOS: ".command" will not open | No execute permission or Gatekeeper quarantine | `chmod +x setup-macos.command`, or right-click → Open |
+| macOS: **“setup-macos.command” Not Opened — Apple could not verify …** | Gatekeeper on the downloaded, unsigned script | `cd` into the folder and run `bash setup.sh` (never vetted this way), or `xattr -d com.apple.quarantine setup-macos.command` |
+| macOS: double-click does nothing, or a flash and close | No execute permission, or Node missing from Finder's PATH | `bash setup.sh` in Terminal; it prints the real error and stays open |
 | Build fails on `tsc` | Stale generated file | `npm run build` again; it regenerates `src/generated/` |
 
 Turn on Worker logs while debugging:
