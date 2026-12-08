@@ -3,14 +3,15 @@
  * console editor) and paints it. Every string reaches the DOM through
  * `textContent`, so a view can never inject markup.
  */
+import { BLOCK_TYPES } from "./constants";
 import type { ActionItem, Block, FormField, View } from "./spec";
 
 /*
- * No runtime import from `spec.ts`: pulling the zod schema into this file would
- * drag ~450 kB of validator into the widget and console bundles. The switch in
- * `renderBlock` is exhaustive over `Block["type"]`, so a new block type is a
- * compile error here, and junk from the wire falls through to `undefined`.
+ * Only type imports from `spec.ts`: a runtime import would pull its zod schema
+ * (~450 kB) into the widget and console bundles. `constants.ts` carries the
+ * block list instead, and `assertNever` makes a missed case a compile error.
  */
+const KNOWN: ReadonlySet<string> = new Set(BLOCK_TYPES);
 
 export type RenderHandlers = {
   onAction?: (item: ActionItem) => void | Promise<void>;
@@ -65,6 +66,12 @@ export function renderEmpty(root: HTMLElement, message = "Waiting for a view fro
     el("p", "cv-empty-text", message),
   );
   root.append(wrap);
+}
+
+/** Compile-time exhaustiveness: passing a handled-but-unlisted type fails here. */
+function assertNever(value: never): undefined {
+  void value;
+  return undefined;
 }
 
 function renderBlock(block: Block, handlers: RenderHandlers): HTMLElement | undefined {
@@ -289,7 +296,7 @@ function renderBlock(block: Block, handlers: RenderHandlers): HTMLElement | unde
       return wrap;
     }
     default:
-      return undefined;
+      return assertNever(block);
   }
 }
 
@@ -312,6 +319,7 @@ export function renderView(root: HTMLElement, value: unknown, handlers: RenderHa
   const blocks = el("div", "cv-blocks");
   for (const block of view.blocks) {
     if (!isRecord(block) || typeof block.type !== "string") continue;
+    if (!KNOWN.has(block.type)) continue;
     const node = renderBlock(block, handlers);
     if (node) blocks.append(node);
   }

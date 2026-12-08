@@ -150,7 +150,8 @@ src/
   index.ts              Worker: /mcp, /health, static fallback
   mcp/server.ts         MCP server: three tools + the ui:// resource
   view/spec.ts          Zod schema — the contract the model fills
-  view/constants.ts     Block limit, shared by schema and cheat sheet
+  view/constants.ts     Block limit and block names, importable without zod
+  view/summarize.ts     One-line text fallback for hosts without UI support
   view/samples.ts       Example views + the describe_blocks cheat sheet
   view/render.ts        Framework-free renderer (shared by widget and console)
   view/canvas.css       The design of the UI itself
@@ -177,11 +178,11 @@ to see it in the console and in the widget.
 
 **Change the vocabulary.** Add a block in four files:
 
-1. `src/view/spec.ts` — the zod object, then add it to `BlockSchema`. The type list and the
-   renderer's known-block guard are derived from it.
-2. `src/view/render.ts` — one `case` in `renderBlock`.
-3. `src/view/canvas.css` — its styles.
-4. `src/view/samples.ts` — a line in `BLOCK_CHEATSHEET` so the model knows it exists.
+1. `src/view/spec.ts` — the zod object, then add it to `BlockSchema`.
+2. `src/view/constants.ts` — add its name to `BLOCK_TYPES`; the typecheck reports it if you forget.
+3. `src/view/render.ts` — one `case` in `renderBlock`; a missing case fails the typecheck.
+4. `src/view/canvas.css` — its styles.
+5. `src/view/samples.ts` — a line in `BLOCK_CHEATSHEET` so the model knows it exists.
 
 **Change what the model is told.** The tool descriptions and the server `instructions` live in
 `src/mcp/server.ts`. That copy is the single biggest lever on how well the UI gets used.

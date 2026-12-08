@@ -13,7 +13,9 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { MAX_BLOCKS } from "../view/constants";
 import { BLOCK_CHEATSHEET, SAMPLE_VIEW } from "../view/samples";
-import { BLOCK_TYPES, summarizeView, ViewSchema } from "../view/spec";
+import { BLOCK_TYPES } from "../view/constants";
+import { ViewSchema } from "../view/spec";
+import { summarizeView } from "../view/summarize";
 import { WIDGET_HTML } from "../generated/widget-html";
 
 export const SERVER_NAME = "canvas";

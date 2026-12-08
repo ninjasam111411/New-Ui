@@ -228,20 +228,20 @@ async function rpc(method: string, params: unknown, id: number): Promise<JsonRpc
     headers: {
       "content-type": "application/json",
       accept: "application/json, text/event-stream",
-      "MCP-Protocol-Version": "2025-06-18",
     },
     body: JSON.stringify({ jsonrpc: "2.0", id, method, ...(params === undefined ? {} : { params }) }),
   });
   const raw = await res.text();
   if (!res.ok) throw new Error(`HTTP ${res.status} — ${raw.slice(0, 200)}`);
 
-  const type = res.headers.get("content-type") ?? "";
-  if (type.includes("text/event-stream")) {
-    const data = raw
+  // The server answers with JSON (enableJsonResponse). Fall back to the last
+  // SSE event only if a fork switches the transport back to streaming.
+  if ((res.headers.get("content-type") ?? "").includes("text/event-stream")) {
+    const events = raw
       .split(/\r?\n/)
       .filter((line) => line.startsWith("data:"))
       .map((line) => line.slice(5).trim());
-    const last = data[data.length - 1];
+    const last = events[events.length - 1];
     if (!last) throw new Error("Empty event stream");
     return JSON.parse(last) as JsonRpcResponse;
   }

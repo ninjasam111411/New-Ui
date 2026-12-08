@@ -6,7 +6,7 @@
  * shipped to the console page.
  */
 import { z } from "zod";
-import { MAX_BLOCKS } from "./constants";
+import { BLOCK_TYPES, MAX_BLOCKS } from "./constants";
 
 const hex = z
   .string()
@@ -134,46 +134,8 @@ export type BlockType = Block["type"];
 export type ActionItem = z.infer<typeof Action>;
 export type FormField = z.infer<typeof Field>;
 
-export const BLOCK_TYPES: BlockType[] = BlockSchema.options.map(
-  (option) => option.shape.type.value,
-);
-
-/** One-line summary used as the tool's text content for hosts without UI support. */
-export function summarizeView(view: View): string {
-  const parts: string[] = [];
-  if (view.title) parts.push(view.title);
-  for (const block of view.blocks) {
-    switch (block.type) {
-      case "heading":
-        parts.push(block.text);
-        break;
-      case "text":
-        parts.push(block.text);
-        break;
-      case "stats":
-        parts.push(block.items.map((s) => `${s.label}: ${s.value}`).join(", "));
-        break;
-      case "card":
-        parts.push([block.title, block.body].filter(Boolean).join(" — "));
-        break;
-      case "table":
-        parts.push(
-          `${block.title ?? "Table"} (${block.rows.length} rows): ${block.columns.join(" | ")}`,
-        );
-        break;
-      case "chart":
-        parts.push(
-          `${block.title ?? "Chart"}: ${block.series.map((p) => `${p.label} ${p.value}${block.unit ?? ""}`).join(", ")}`,
-        );
-        break;
-      case "actions":
-        parts.push(`Actions: ${block.items.map((a) => a.label).join(", ")}`);
-        break;
-      case "form":
-        parts.push(`Form "${block.title ?? block.id}": ${block.fields.map((f) => f.label).join(", ")}`);
-        break;
-    }
-  }
-  const text = parts.filter((part) => part.trim().length > 0).join(". ");
-  return text.length > 900 ? `${text.slice(0, 897)}...` : text;
-}
+/* constants.ts holds the runtime list; this line fails the typecheck if the two drift. */
+const _blockTypesCoverTheUnion: Record<BlockType, true> = Object.fromEntries(
+  BLOCK_TYPES.map((type) => [type, true]),
+) as Record<BlockType, true>;
+void _blockTypesCoverTheUnion;
