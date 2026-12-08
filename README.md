@@ -24,7 +24,7 @@ Runs on macOS, Linux and Windows. Needs Node 20 or newer.
 
 One file does the work — `setup.mjs` — with two install paths inside it: macOS/Linux runs
 `npm`, Windows runs `npm.cmd` through `cmd.exe`. On a terminal it asks which one to use; it
-detects the platform otherwise. Both end with the server running on <http://localhost:3000>.
+detects the platform otherwise. Both end with the server running on <http://localhost:3000> unless you pass `--no-dev`.
 
 Flags: `--macos` / `--windows` force a path, `--port 3001` moves the port, `--skip-install`
 reuses `node_modules`, `--no-dev` installs and builds without starting. Full walkthrough in [SETUP.md](SETUP.md).

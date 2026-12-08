@@ -205,7 +205,7 @@ scripts/dev.mjs         Dev launcher: platform bind address and port
 **Change the look.** Edit `src/view/canvas.css`. The `.cv` block holds every colour token. Rebuild
 to see it in the console and in the widget.
 
-**Change the vocabulary.** Add a block in four files:
+**Change the vocabulary.** Add a block in five files:
 
 1. `src/view/spec.ts` — the zod object, then add it to `BlockSchema`.
 2. `src/view/constants.ts` — add its name to `BLOCK_TYPES`; the typecheck reports it if you forget.

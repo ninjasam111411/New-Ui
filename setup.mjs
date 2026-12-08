@@ -29,7 +29,6 @@ const paint = (code) => (text) => (useColor ? `\u001b[${code}m${text}\u001b[0m` 
 const bold = paint("1");
 const dim = paint("2");
 const green = paint("32");
-const yellow = paint("33");
 const red = paint("31");
 const cyan = paint("36");
 
@@ -44,20 +43,22 @@ if (portIndex !== -1) {
 }
 const PORT = Number(process.env.PORT || 3000);
 
+const INSTALL_ARGS = ["install", "--no-audit", "--no-fund"];
+
 const PATHS = {
   macos: {
     name: "macOS / Linux",
     npm: "npm",
     // npm ships as a shell script here; Windows is the only place that needs a shell.
     shell: false,
-    install: ["install", "--no-audit", "--no-fund"],
+    install: INSTALL_ARGS,
   },
   windows: {
     name: "Windows",
     npm: "npm.cmd",
     // Node 20.12+ refuses to spawn .cmd files without a shell (CVE-2024-27980).
     shell: true,
-    install: ["install", "--no-audit", "--no-fund"],
+    install: INSTALL_ARGS,
   },
 };
 
@@ -148,10 +149,16 @@ console.log(
 function awaitQuestion(prompt) {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   return new Promise((resolveAnswer) => {
-    rl.question(prompt, (answer) => {
+    let answered = false;
+    const finish = (value) => {
+      if (answered) return;
+      answered = true;
       rl.close();
-      resolveAnswer(answer.trim());
-    });
+      resolveAnswer(value);
+    };
+    // Closed stdin (Ctrl+D, </dev/null, a launcher without a console) must not hang.
+    rl.on("close", () => finish(""));
+    rl.question(prompt, (answer) => finish(answer.trim()));
   });
 }
 
@@ -177,11 +184,11 @@ function runSync(args, what) {
 }
 
 const startedAt = Date.now();
-const total = flag("--skip-install") ? 2 : 3;
+const steps = (flag("--skip-install") ? 0 : 1) + 1 + (flag("--no-dev") ? 0 : 1);
 let step = 0;
 function heading(text) {
   step += 1;
-  console.log(`\n${dim(`[${step}/${total}]`)} ${bold(text)}`);
+  console.log(`\n${dim(`[${step}/${steps}]`)} ${bold(text)}`);
 }
 
 /* -------------------------------------------------- 4. Install + build */
@@ -214,16 +221,25 @@ if (flag("--no-dev")) {
 /* -------------------------------------------------------- 5. Serve it */
 
 heading("Starting the server");
-console.log(dim(`  ${plan.npm} run dev  ${isWindows ? "(localhost only on Windows by default)" : "(listens on 0.0.0.0)"}`));
+console.log(dim(`  node scripts/dev.mjs  ${isWindows ? "(localhost only)" : "(listens on 0.0.0.0)"}`));
 console.log(`\nOpen ${cyan(`http://localhost:${PORT}`)} once the first request is served.`);
 console.log(dim("Press Ctrl+C to stop. Nothing else to install.\n"));
 
-const child = plan.shell
-  ? spawn(`${plan.npm} run dev`, { cwd: root, stdio: "inherit", env: process.env, shell: true })
-  : spawn(plan.npm, ["run", "dev"], { cwd: root, stdio: "inherit", env: process.env });
+// Start the dev server directly: setup already built, and `npm run dev` would build again.
+const child = spawn(process.execPath, [resolve(root, "scripts", "dev.mjs")], {
+  cwd: root,
+  stdio: "inherit",
+  env: process.env,
+});
 
 const stop = () => {
-  if (child.exitCode === null) child.kill();
+  if (child.exitCode !== null) return;
+  if (isWindows) {
+    // Killing the child alone can leave wrangler/workerd holding the port.
+    spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+  } else {
+    child.kill();
+  }
 };
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
