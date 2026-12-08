@@ -19,15 +19,30 @@ No API keys, no database, no accounts. Works on macOS, Linux and Windows.
 
 ## 2. Get it running (one file)
 
-Unpack the zip, then run the one setup file for your computer:
+Unpack the zip, then start it from Terminal — this is the path that always works:
 
-| Your computer | Do this |
+```bash
+cd ~/Downloads/canvas-mcp     # or: type cd and a space, then drag the folder in
+bash setup.sh
+```
+
+Still zipped, in Downloads? One line does all of it (use the file name you actually downloaded):
+
+```bash
+cd ~/Downloads && unzip -o canvas-mcp.zip -d canvas-mcp && cd canvas-mcp && bash setup.sh
+```
+
+`bash setup.sh` needs no execute permission, no sudo and no tooling beyond Node, and it finds
+Node from Homebrew, nvm, Volta, asdf or fnm. If double-clicking did nothing, this is the fix.
+
+Double-clicking is optional:
+
+| Your computer | Double-click |
 | --- | --- |
-| macOS | double-click `setup-macos.command` |
-| Windows | double-click `setup-windows.cmd` |
-| Any terminal | `node setup.mjs` |
+| macOS | `setup-macos.command` |
+| Windows | `setup-windows.cmd` |
 
-All three run the same `setup.mjs`. It installs, builds, then starts the server — one step, no
+All of them run the same `setup.mjs`. It installs, builds, then starts the server — one step, no
 second command.
 
 **Two install paths, one file.** `setup.mjs` holds both:
@@ -191,7 +206,8 @@ src/
 scripts/build.mjs       Bundles the widget into the Worker and the console into public/
 public/                 Static assets served at /
 setup.mjs               The setup script: both install paths, build, start
-setup-macos.command     macOS double-click wrapper for setup.mjs
+setup.sh                Terminal launcher: finds Node, then runs setup.mjs
+setup-macos.command     macOS double-click wrapper for setup.sh
 setup-windows.cmd       Windows double-click wrapper for setup.mjs
 scripts/dev.mjs         Dev launcher: platform bind address and port
 scripts/stop-child.mjs  One shutdown path: kills the whole process tree on Windows
@@ -261,6 +277,7 @@ connector at **No sign-in** and add an `Authorization: Bearer <token>` request h
 | Widget is blank in Claude | Tool result had no `view` | Ask again; check `tools/call` output with curl |
 | `npm run dev` port busy | Something else owns 3000 | `node setup.mjs --port 3001`, or stop the other process |
 | Windows: `spawn npm ENOENT` | `npm.cmd` run without a shell | Use `setup-windows.cmd` or `node setup.mjs --windows` |
+| macOS: double-click does nothing, or a flash and close | Gatekeeper, no execute permission, or Node missing from Finder's PATH | Run `bash setup.sh` in Terminal; it prints the real error and stays open |
 | macOS: ".command" will not open | No execute permission or Gatekeeper quarantine | `chmod +x setup-macos.command`, or right-click → Open |
 | Build fails on `tsc` | Stale generated file | `npm run build` again; it regenerates `src/generated/` |
 

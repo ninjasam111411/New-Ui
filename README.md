@@ -16,11 +16,23 @@ implement MCP Apps render it inline; text-only clients get the summary.
 
 Runs on macOS, Linux and Windows. Needs Node 20 or newer.
 
-| Your computer | Run |
-| --- | --- |
-| macOS | double-click **`setup-macos.command`** (or `node setup.mjs`) |
-| Windows | double-click **`setup-windows.cmd`** (or `node setup.mjs`) |
-| Any terminal | `node setup.mjs` |
+**Terminal (recommended).** In the folder you unpacked:
+
+```bash
+bash setup.sh
+```
+
+It installs, builds, starts the server and prints the URL. No execute permission, no sudo, and
+it finds Node from Homebrew, nvm, Volta, asdf or fnm. If double-clicking did nothing for you,
+this is the fix.
+
+Or double-click the file for your computer:
+
+| Your computer | Double-click | Or type |
+| --- | --- | --- |
+| macOS | `setup-macos.command` | `bash setup.sh` |
+| Windows | `setup-windows.cmd` | `node setup.mjs` |
+| Any terminal | — | `node setup.mjs` |
 
 One file does the work — `setup.mjs` — with two install paths inside it: macOS/Linux runs
 `npm`, Windows runs `npm.cmd` through `cmd.exe`. On a terminal it asks which one to use; it
