@@ -32,9 +32,9 @@ second command.
 
 **Two install paths, one file.** `setup.mjs` holds both:
 
-- **macOS / Linux** — runs `npm install`, then `npm run dev`.
+- **macOS / Linux** — runs `npm install`, builds, then starts the server with `node scripts/dev.mjs`.
 - **Windows** — runs `npm.cmd install` through `cmd.exe` (Node 20.12+ refuses to spawn `.cmd`
-  files directly), then `npm.cmd run dev`.
+  files directly), builds, then starts the same `scripts/dev.mjs` with `npm.cmd`.
 
 In a terminal it lists both and asks which to use; press Enter for the detected one. Without a
 terminal (CI, a scheduled run)? It detects the platform and continues. Force one with
@@ -194,6 +194,7 @@ setup.mjs               The setup script: both install paths, build, start
 setup-macos.command     macOS double-click wrapper for setup.mjs
 setup-windows.cmd       Windows double-click wrapper for setup.mjs
 scripts/dev.mjs         Dev launcher: platform bind address and port
+scripts/stop-child.mjs  One shutdown path: kills the whole process tree on Windows
 ```
 
 `npm run build` does five things: bundles the widget, inlines it into its HTML shell, emits
