@@ -145,32 +145,40 @@ starts, so answering it there is safe.
 
 ### macOS notes
 
-The dialog **“setup-macos.command” Not Opened — Apple could not verify … is free of malware** is
-Gatekeeper checking a file that came from the internet. It is not a code error: the script is
-unsigned, as every shell script downloaded from GitHub is. Three ways past it, easiest first:
+The dialog **“setup-macos.command” Not Opened — Apple could not verify … is free of malware** is not
+a code error and not the wrong file. It is Gatekeeper refusing an unsigned script that arrived in a
+browser download, before a single line of Canvas runs. Click **Done**: **Move to Trash** only
+deletes the launcher, which is the entry point, not the installer. Three ways past it, easiest
+first:
 
-1. Run it through Terminal. Gatekeeper only vets double-clicks, so this never shows the dialog.
-   Type `bash` and a space, drag `setup.sh` from the folder into the Terminal window, press
-   Return. (Or type `cd`, a space, drag the folder in, press Return, then run `bash setup.sh`.)
-   If macOS asks whether Terminal may access your Downloads, Desktop or Documents folder, choose
-   **Allow**; denying it gives `Operation not permitted`.
+1. Start it from Terminal. Terminal is not a downloaded file, so what it runs is not assessed and
+   this dialog never appears. Type `bash` and a space, drag `setup.sh` from the folder into the
+   Terminal window, press Return. (Or type `cd`, a space, drag the folder in, press Return, then
+   `bash setup.sh`.) If macOS asks whether Terminal may access Downloads, Desktop or Documents,
+   choose **Allow**; denying it gives `Operation not permitted`.
 
-2. Clear the download flag, then double-click as usual. This finds the launcher wherever you put
-   it — `cd ~/Downloads` first, or `cd`, a space, and drag the folder into Terminal.
+2. Clear the download flag, then double-click as usual. This finds the launcher wherever you
+   unzipped it, including a second copy of the folder:
 
    ```bash
-   cd ~/Downloads && xattr -d com.apple.quarantine "$(find . -maxdepth 3 -name setup-macos.command -print -quit)"
+   cd ~/Downloads && xattr -d com.apple.quarantine "$(find . -maxdepth 4 -name setup-macos.command -print -quit)"
    ```
 
-3. macOS 15 and later: dismiss the dialog, then **System Settings → Privacy & Security → Open
-   Anyway**, and confirm. Right-click → Open no longer bypasses this on macOS 15+.
+   Change `~/Downloads` if the folder is somewhere else. If it prints `No such file` or
+   `No such xattr`, the folder is not there, or already clear: just double-click the launcher.
 
-The dialog's **Move to Trash** button only deletes the launcher; `setup.sh` and the rest of the
-folder keep working. `bash setup.sh` clears the download flag from both `setup.sh` and
-`setup-macos.command`, so the next double-click opens normally. No execute permission is needed
-either, and `node setup.mjs` does the same thing. A zip from before this change has no
-`setup.sh` (older zips still carry `setup-macos.command`): run `node setup.mjs` in that folder, or
-download the current zip.
+3. Click-only, macOS 15 and later: after the dialog has appeared, open **System Settings → Privacy
+   & Security**, scroll to **Security**, click **Open Anyway**, then confirm with Touch ID or your
+   password. That button lives for about an hour after the blocked attempt; if it is gone, double-
+   click the launcher again and go straight back. Control-click → **Open** stopped bypassing this
+   in macOS 15 (Apple removed it in Sequoia; Sonoma and earlier still have it).
+
+Apple drops the dialog only for software signed and notarized with a paid Apple Developer account,
+which this project does not have, and the flag belongs to each download — so it is one step per
+copy, not one per Mac. `bash setup.sh` clears the flag from both `setup.sh` and
+`setup-macos.command` itself, so after one Terminal run the double-click opens normally. No
+execute permission is needed either, and `node setup.mjs` does the same thing. A zip from before this change has no `setup.sh` (older zips
+still carry `setup-macos.command`): run `node setup.mjs` in that folder, or download the current zip.
 
 **One command can do all of it.** The line in [README's Quick start](README.md#quick-start) fetches
 the current `main` into `~/canvas/New-Ui-main` and runs `setup.sh`, which runs `setup.mjs`. That
@@ -373,7 +381,7 @@ connector at **No sign-in** and add an `Authorization: Bearer <token>` request h
 | Update check prints **could not reach GitHub** | No network, a proxy, or GitHub is down | Canvas starts normally; `node setup.mjs --update` once you are back online |
 | **Update failed** | The download host had not caught up with the push | Nothing was changed; run `node setup.mjs --update` again in a minute |
 | Windows: `spawn npm ENOENT` | `npm.cmd` run without a shell | Use `setup-windows.cmd` or `node setup.mjs --windows` |
-| macOS: **“setup-macos.command” Not Opened — Apple could not verify …** | Gatekeeper on the downloaded, unsigned script | `cd` into the folder and run `bash setup.sh` (never vetted this way), or `xattr -d com.apple.quarantine setup-macos.command` |
+| macOS: **“setup-macos.command” Not Opened — Apple could not verify …** | Gatekeeper on the downloaded, unsigned script — the file is the right one | `cd` into the folder and run `bash setup.sh` (Terminal is never vetted this way), or clear the flag with `xattr -d com.apple.quarantine` and double-click, or **Open Anyway** in Privacy & Security ([detail](#macos-notes)) |
 | macOS: `Operation not permitted` in Terminal | Terminal is not allowed to read that folder | System Settings → Privacy & Security → Files and Folders → Terminal → enable Downloads, Desktop or Documents, then retry |
 | macOS: double-click does nothing, or a flash and close | No execute permission, or Node missing from Finder's PATH | `bash setup.sh` in Terminal; it prints the real error and stays open |
 | Build fails on `tsc` | Stale generated file | `npm run build` again; it regenerates `src/generated/` |

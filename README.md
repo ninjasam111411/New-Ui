@@ -37,8 +37,11 @@ bash setup.sh
 ```
 
 It finds Node from Homebrew, nvm, Volta, asdf or fnm, and needs no execute permission and no sudo.
-macOS blocked the double-click? This is the fix; [SETUP.md](SETUP.md) has the `xattr` and Privacy &
-Security routes, the zip commands and the double-click table.
+
+**macOS says "setup-macos.command" Not Opened?** Right file, wrong door: macOS refuses an unsigned
+script that arrived in a browser download, before any of Canvas runs. Run `bash setup.sh` in that
+folder instead. Terminal never shows that dialog, and the run clears the flag, so the double-click
+works afterwards. [SETUP.md](SETUP.md#macos-notes) has the click-only route and the zip commands.
 
 **Windows:** double-click `setup-windows.cmd`, or run `node setup.mjs` in the folder.
 
