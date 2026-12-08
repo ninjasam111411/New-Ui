@@ -1,0 +1,247 @@
+# Set up Canvas
+
+Canvas is an MCP server that returns an interactive UI. The model calls `render_ui`, the host
+paints the view in the conversation, and buttons and forms send messages back to the model.
+
+Everything below runs from the folder you unpacked.
+
+---
+
+## 1. Requirements
+
+- **Node 20 or newer** — `node -v` to check.
+- **npm** (ships with Node).
+- Optional: a Cloudflare account if you want to deploy, and an AI client that supports MCP.
+
+No API keys, no database, no accounts.
+
+---
+
+## 2. Get it running (2 commands)
+
+```bash
+npm run setup     # installs dependencies and builds
+npm run dev       # starts the Worker on http://localhost:3000
+```
+
+`npm run setup` is just `node setup.mjs`. If npm scripts are not your thing:
+
+```bash
+npm install
+npm run build
+npm run dev
+```
+
+Then open **http://localhost:3000**. You should see the console page with a live preview, the
+endpoint, and a **Test endpoint** button.
+
+Click **Test endpoint**. A healthy server answers with:
+
+```
+initialize      → canvas 1.0.0 · protocol 2025-06-18
+tools/list      → render_ui, describe_blocks, canvas_event
+resources/read  → text/html;profile=mcp-app · ~23 kB
+```
+
+If you see that, the MCP server is working. The UI is the `ui://canvas/view.html` resource.
+
+### The three URLs
+
+| URL | What it is |
+| --- | --- |
+| `/` | Console: preview, spec editor, connect instructions, handshake test |
+| `/mcp` | The MCP endpoint. `POST` only (streamable HTTP, stateless) |
+| `/health` | JSON liveness check |
+
+`GET /mcp` returns **405** on purpose: there is no session and no server-sent stream to subscribe to.
+
+---
+
+## 3. Connect an AI client
+
+### Claude Code (works with localhost, text only)
+
+```bash
+claude mcp add --transport http canvas http://localhost:3000/mcp
+claude
+```
+
+Inside the session, `/mcp` lists the server. Ask:
+
+> Use render_ui to show a four-block status card for a launch that is 86% ready.
+
+Claude Code calls the tool and prints the text summary. It does not render the iframe.
+
+### Claude web and Claude desktop (renders the UI)
+
+Claude fetches your server from Anthropic's network, so the URL has to be public HTTPS.
+`localhost` will not work here — deploy first (section 4), then:
+
+1. Open **Customize → Connectors** (older builds: **Settings → Connectors**), then **Add → Custom → Web**.
+2. Name: `Canvas`. URL: `https://<your-deployment>/mcp`.
+3. Authentication: **No sign-in**.
+4. In a chat, enable the connector and ask for a dashboard.
+
+Claude reads `_meta.ui.resourceUri` from the tool, fetches the resource and renders it inline.
+
+### VS Code / Copilot
+
+This repo ships `.vscode/mcp.json` pointing at localhost. Open the folder, then run
+**MCP: List Servers** from the Command Palette and start `canvas`. Copilot chat can then call the
+tools, and VS Code renders MCP Apps.
+
+### ChatGPT
+
+Settings → **Apps & Connectors** → developer mode → create an app with the endpoint URL. ChatGPT
+implements the same MCP Apps resource, so the widget is reused as-is. Custom apps depend on your
+plan; if yours does not offer them, the tools still work and return the text summary.
+
+### MCP Inspector (raw protocol, no AI)
+
+```bash
+npx @modelcontextprotocol/inspector
+```
+
+Choose transport **Streamable HTTP**, URL `http://localhost:3000/mcp`, connect, then run
+`tools/list` and `resources/read`.
+
+### Plain curl
+
+```bash
+curl -sS http://localhost:3000/mcp \
+  -H 'content-type: application/json' \
+  -H 'accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+The `Accept` header is required by the Streamable HTTP transport. Without it the endpoint
+answers **406**, which is the spec working as intended, not a broken server.
+
+---
+
+## 4. Deploy (needed for Claude web and ChatGPT)
+
+The Worker is already configured with static assets.
+
+### Cloudflare, with your own account
+
+```bash
+npx wrangler login     # once
+npm run deploy         # build, then wrangler deploy
+```
+
+Wrangler prints the public URL, for example `https://canvas-mcp.<your-subdomain>.workers.dev`.
+Your MCP endpoint is that URL plus `/mcp`. Put it in the connector dialog.
+
+### Freebuff Sites
+
+The repo includes `deploy.json`, the Sites manifest. From Freebuff, ask the agent to deploy this
+project to a preview environment and it will use `dist/worker.js` plus the `public/` folder.
+
+After deploying, open `https://<deployment>/health` to confirm it is live, then add the connector.
+
+---
+
+## 5. What is in the box
+
+```
+src/
+  index.ts              Worker: /mcp, /health, static fallback
+  mcp/server.ts         MCP server: three tools + the ui:// resource
+  view/spec.ts          Zod schema — the contract the model fills
+  view/constants.ts     Block limit, shared by schema and cheat sheet
+  view/samples.ts       Example views + the describe_blocks cheat sheet
+  view/render.ts        Framework-free renderer (shared by widget and console)
+  view/canvas.css       The design of the UI itself
+  widget/template.html  The iframe shell (styles and script get inlined)
+  widget/main.ts        View behaviour: handlers, actions, forms, status line
+  widget/bridge.ts      View-side MCP Apps bridge: the six messages the UI needs
+  console/main.ts       Console page behaviour
+  console/console.css   Console page styles
+scripts/build.mjs       Bundles the widget into the Worker and the console into public/
+public/                 Static assets served at /
+setup.mjs               The setup script
+```
+
+`npm run build` does four things: bundles the widget, inlines it into its HTML shell, emits
+`src/generated/widget-html.ts`, and bundles the Worker to `dist/worker.js`.
+
+---
+
+## 6. Make it yours
+
+**Change the look.** Edit `src/view/canvas.css`. The `.cv` block holds every colour token. Rebuild
+to see it in the console and in the widget.
+
+**Change the vocabulary.** Add a block in four files:
+
+1. `src/view/spec.ts` — the zod object, then add it to `BlockSchema` and `BLOCK_TYPES`.
+2. `src/view/render.ts` — one `case` in `renderBlock`, plus its name in `KNOWN_BLOCKS`.
+3. `src/view/canvas.css` — its styles.
+4. `src/view/samples.ts` — a line in `BLOCK_CHEATSHEET` so the model knows it exists.
+
+**Change what the model is told.** The tool descriptions and the server `instructions` live in
+`src/mcp/server.ts`. That copy is the single biggest lever on how well the UI gets used.
+
+**Give clicks a real effect.** `canvas_event` in `src/mcp/server.ts` currently echoes. Replace the
+body with your write: a D1 insert, a fetch to your API, a job trigger. The widget already calls it
+for actions without a `prompt`.
+
+**Persist views.** Today state lives in the tool result, so the server keeps nothing. If you want a
+dashboard that survives the conversation, add D1 to `wrangler.jsonc`, read and write a row keyed by
+a session id, and have `render_ui` merge into it.
+
+---
+
+## 7. Security
+
+The endpoint ships without authentication so you can connect a client in one step. Anyone with the
+URL can call the tools. Before sharing it widely, put a token in front:
+
+```ts
+// src/index.ts, before app.post("/mcp", ...)
+app.use("/mcp", async (c, next) => {
+  if (c.req.method === "OPTIONS") return next();
+  const expected = `Bearer ${c.env.CANVAS_TOKEN}`;
+  if (c.req.header("authorization") !== expected) return c.json({ error: "unauthorized" }, 401);
+  return next();
+});
+```
+
+Add `CANVAS_TOKEN` to `Env`, then `npx wrangler secret put CANVAS_TOKEN`. In Claude, keep the
+connector at **No sign-in** and add an `Authorization: Bearer <token>` request header.
+
+---
+
+## 8. Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Console says **offline** | Worker not running | `npm run dev` and keep it open |
+| `GET /mcp` → 405 | Expected: stateless endpoint, no stream | Use `POST`, or the console's Test endpoint |
+| Claude connector fails to connect | `localhost` is not reachable from Claude | Deploy, then use the public HTTPS URL |
+| Claude connects but shows only text | Host build without MCP Apps support | Try Claude web/desktop, VS Code or ChatGPT |
+| Widget renders "no host" | The HTML was opened directly in a browser | It only works inside an MCP App host |
+| Widget is blank in Claude | Tool result had no `view` | Ask again; check `tools/call` output with curl |
+| `npm run dev` port busy | Something else owns 3000 | `npm run build && npx wrangler dev --port 3001`, or stop the other process |
+| Build fails on `tsc` | Stale generated file | `npm run build` again; it regenerates `src/generated/` |
+
+Turn on Worker logs while debugging:
+
+```bash
+npx wrangler tail
+```
+
+---
+
+## 9. Protocol notes
+
+- Transport: **Streamable HTTP**, stateless, `enableJsonResponse` so responses are plain JSON.
+- UI resource: `ui://canvas/view.html`, MIME `text/html;profile=mcp-app`, ~23 kB of self-contained
+  HTML with no external requests, so the sandbox needs no CSP allowlist. The View talks to the host
+  through `src/widget/bridge.ts`, a small implementation of the six messages it needs, rather than a
+  400 kB client bundle.
+- Tool link: `_meta.ui.resourceUri` on `render_ui`, mirrored to the deprecated `_meta["ui/resourceUri"]`
+  by `registerAppTool` for older hosts.
+- `canvas_event` sets `_meta.ui.visibility: ["app"]`, so the model does not see it as a tool.
+- Spec: MCP Apps, SEP-1865 — https://github.com/modelcontextprotocol/ext-apps

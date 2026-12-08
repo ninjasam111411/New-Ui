@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Canvas</title>
+    <style>
+/*__CANVAS_CSS__*/
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+
+body {
+  padding: 1px;
+  font-family: ui-sans-serif, -apple-system, "Segoe UI", Inter, Roboto, sans-serif;
+  color: #efece5;
+}
+
+.cv-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cv-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #7d838f;
+}
+
+.cv-bar-left,
+.cv-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.cv-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: #d7ff3e;
+  box-shadow: 0 0 0 3px rgba(215, 255, 62, 0.14);
+  flex: none;
+}
+
+.cv-dot[data-state="error"] {
+  background: #ff6b5c;
+  box-shadow: 0 0 0 3px rgba(255, 107, 92, 0.16);
+}
+
+.cv-dot[data-state="pending"] {
+  background: #f5c451;
+  box-shadow: 0 0 0 3px rgba(245, 196, 81, 0.16);
+}
+
+#host {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cv-status {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #5f6470;
+}
+
+.cv-icon {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid #262a35;
+  border-radius: 6px;
+  background: transparent;
+  color: #949aa8;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.cv-icon:hover {
+  background: #181b22;
+  color: #efece5;
+}
+
+[data-theme="light"] .cv-bar {
+  color: #7b7f88;
+}
+
+[data-theme="light"] .cv-status {
+  color: #9a9ea7;
+}
+
+[data-theme="light"] .cv-icon {
+  border-color: #e2ddd0;
+  color: #62666f;
+}
+
+[data-theme="light"] .cv-icon:hover {
+  background: #f1eee6;
+  color: #17181a;
+}
+    </style>
+  </head>
+  <body>
+    <div class="cv-shell">
+      <div class="cv-bar">
+        <div class="cv-bar-left">
+          <span class="cv-dot" id="dot"></span>
+          <span id="host">canvas</span>
+          <span class="cv-status" id="status">connecting</span>
+        </div>
+        <div class="cv-bar-right">
+          <button class="cv-icon" id="expand" title="Expand" aria-label="Expand" hidden>⤢</button>
+        </div>
+      </div>
+      <main id="canvas" aria-live="polite"></main>
+    </div>
+    <script type="module">
+/*__WIDGET_JS__*/
+    </script>
+  </body>
+</html>

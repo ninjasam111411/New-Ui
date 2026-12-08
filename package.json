@@ -1,0 +1,28 @@
+{
+  "name": "canvas-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Canvas — an MCP App server that gives Claude, ChatGPT and any MCP host an interactive UI to draw and drive.",
+  "scripts": {
+    "setup": "node setup.mjs",
+    "build": "node scripts/build.mjs && tsc --noEmit",
+    "typecheck": "node scripts/build.mjs --types && tsc --noEmit",
+    "dev": "npm run build && wrangler dev --ip 0.0.0.0 --port 3000",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^1.7.5",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "hono": "^5.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.0",
+    "wrangler": "^4.0.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

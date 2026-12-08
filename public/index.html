@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Canvas — an MCP App server</title>
+    <meta
+      name="description"
+      content="Canvas is an MCP server that hands AI clients an interactive UI instead of a wall of text. Connect it to Claude, ChatGPT, VS Code or anything that speaks MCP."
+    />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/console.css" />
+    <link rel="stylesheet" href="/canvas.css" />
+    <script defer src="/console.js"></script>
+  </head>
+  <body>
+    <div class="page">
+      <header class="nav">
+        <a class="brand" href="/">
+          <span class="brand-mark" aria-hidden="true">◍</span>
+          <span>Canvas</span>
+        </a>
+        <span class="tag">MCP App server</span>
+        <nav class="nav-links" aria-label="Sections">
+          <a href="#connect">Connect</a>
+          <a href="#tools">Tools</a>
+          <a href="https://github.com/ninjasam111411/New-Ui" rel="noreferrer">Source</a>
+        </nav>
+      </header>
+
+      <main>
+        <section class="hero">
+          <p class="eyebrow">Streamable HTTP · MCP Apps</p>
+          <h1>A UI your AI <em>draws</em>, then drives.</h1>
+          <p class="lede">
+            Canvas is an MCP server that answers with an interface instead of a wall of text. The model
+            calls <code>render_ui</code>, the host paints the view inside the conversation, and the
+            buttons and forms talk straight back to the model.
+          </p>
+
+          <div class="endpoint">
+            <span class="endpoint-label">Endpoint</span>
+            <code id="endpoint">/mcp</code>
+            <button class="btn btn-ghost" data-copy-target="endpoint" type="button">Copy</button>
+            <span class="pill" id="health" data-state="pending">checking</span>
+          </div>
+
+          <dl class="facts">
+            <div><dt>Tools</dt><dd>3</dd></div>
+            <div><dt>Auth</dt><dd>None</dd></div>
+            <div><dt>Transport</dt><dd>Stateless HTTP</dd></div>
+            <div><dt>Renders in</dt><dd>Any MCP Apps host</dd></div>
+          </dl>
+        </section>
+
+        <section class="workbench" aria-label="Preview and spec">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Live preview</h2>
+              <div class="segmented" id="presets" role="group" aria-label="Sample views"></div>
+              <div class="segmented" id="themes" role="group" aria-label="Preview theme">
+                <button type="button" data-mode="auto">Auto</button>
+                <button type="button" data-mode="dark" class="is-active">Dark</button>
+                <button type="button" data-mode="light">Light</button>
+              </div>
+            </div>
+            <div class="stage" id="stage" data-theme="dark"></div>
+            <p class="panel-note">
+              The exact renderer the widget ships, drawn from the JSON on the right. Inside a host, the
+              widget also follows the host's light or dark theme.
+            </p>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>View spec</h2>
+              <span class="hint">what the model sends</span>
+            </div>
+            <textarea id="spec" spellcheck="false" aria-label="View spec JSON"></textarea>
+            <p class="spec-error" id="spec-error" hidden></p>
+            <div class="row">
+              <button class="btn btn-primary" id="render" type="button">Render</button>
+              <button class="btn btn-ghost" id="reset" type="button">Reset</button>
+              <button class="btn btn-ghost" data-copy-target="spec" type="button">Copy JSON</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="connect">
+          <div class="section-head">
+            <h2>Connect a client</h2>
+            <p>Any MCP client can call the tools. Clients that support MCP Apps also render the UI.</p>
+          </div>
+
+          <div class="tabs" role="tablist" aria-label="Clients">
+            <button type="button" role="tab" data-tab="claude" class="is-active" aria-selected="true">Claude</button>
+            <button type="button" role="tab" data-tab="chatgpt" aria-selected="false">ChatGPT</button>
+            <button type="button" role="tab" data-tab="vscode" aria-selected="false">VS Code</button>
+            <button type="button" role="tab" data-tab="cli" aria-selected="false">Claude Code</button>
+            <button type="button" role="tab" data-tab="curl" aria-selected="false">curl</button>
+          </div>
+
+          <div class="tab-panel is-active" data-panel="claude">
+            <ol class="steps">
+              <li>Open <strong>Settings → Connectors → Add custom connector</strong>.</li>
+              <li>Name it <strong>Canvas</strong> and paste the endpoint above as the URL.</li>
+              <li>Set authentication to <strong>No sign-in</strong>, then add it.</li>
+              <li>Turn the connector on in a chat and ask: <em>“Draw me a launch readiness dashboard.”</em></li>
+            </ol>
+            <p class="note">
+              claude.ai and the desktop app fetch the server from Anthropic's network, so the URL must be
+              public HTTPS. <code>localhost</code> only works from Claude Code.
+            </p>
+          </div>
+
+          <div class="tab-panel" data-panel="chatgpt">
+            <ol class="steps">
+              <li>Open ChatGPT <strong>Settings → Apps &amp; Connectors</strong> and enable developer mode.</li>
+              <li>Create an app with the endpoint above as its MCP server URL.</li>
+              <li>Start a chat with the app enabled and ask for a view.</li>
+            </ol>
+            <p class="note">
+              ChatGPT reads the same MCP Apps resource. Availability of custom apps depends on your plan.
+            </p>
+          </div>
+
+          <div class="tab-panel" data-panel="vscode">
+            <p class="code-label">.vscode/mcp.json</p>
+            <div class="code-block">
+              <pre><code id="code-vscode">{
+  "servers": {
+    "canvas": {
+      "type": "http",
+      "url": "http://localhost:3000/mcp"
+    }
+  }
+}</code></pre>
+              <button class="copy" data-copy-target="code-vscode" type="button">Copy</button>
+            </div>
+            <p class="note">
+              Then run <strong>MCP: List Servers</strong> from the Command Palette and start <code>canvas</code>.
+              Replace the URL with the deployed one when you host it.
+            </p>
+          </div>
+
+          <div class="tab-panel" data-panel="cli">
+            <p class="code-label">terminal</p>
+            <div class="code-block">
+              <pre><code id="code-cli">claude mcp add --transport http canvas http://localhost:3000/mcp
+claude -p "Use render_ui to show a two-block status card."</code></pre>
+              <button class="copy" data-copy-target="code-cli" type="button">Copy</button>
+            </div>
+            <p class="note">
+              Claude Code is text-only: it calls the tools and reports the summary, without the iframe.
+            </p>
+          </div>
+
+          <div class="tab-panel" data-panel="curl">
+            <div class="code-block">
+              <pre><code id="code-curl">curl -sS http://localhost:3000/mcp \
+  -H 'content-type: application/json' \
+  -H 'accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'</code></pre>
+              <button class="copy" data-copy-target="code-curl" type="button">Copy</button>
+            </div>
+            <p class="note">
+              The endpoint is stateless, so a bare <code>tools/list</code> works without an initialize
+              handshake. <code>GET /mcp</code> returns 405 by design.
+            </p>
+          </div>
+        </section>
+
+        <section class="section" id="tools">
+          <div class="section-head">
+            <h2>What the model gets</h2>
+            <p>Three tools and one UI resource, advertised over standard MCP discovery.</p>
+          </div>
+
+          <div class="tool-grid">
+            <article class="tool">
+              <header><code>render_ui</code><span class="kind">tool</span></header>
+              <p>Draws a view: title, subtitle, accent and up to twelve blocks. Linked to the UI resource through <code>_meta.ui.resourceUri</code>.</p>
+              <p class="meta">1–12 blocks</p>
+            </article>
+            <article class="tool">
+              <header><code>describe_blocks</code><span class="kind">tool</span></header>
+              <p>Returns the vocabulary and a full example, so weaker models can get the spec right on the first try.</p>
+              <p class="meta">no side effects</p>
+            </article>
+            <article class="tool">
+              <header><code>canvas_event</code><span class="kind">tool</span></header>
+              <p>Called by the widget when someone clicks an action or submits a form. Hidden from the model.</p>
+              <p class="meta">visibility: app</p>
+            </article>
+            <article class="tool tool-resource">
+              <header><code>ui://canvas/view.html</code><span class="kind">resource</span></header>
+              <p>The interface itself: one self-contained HTML document, inline script and styles, no external requests.</p>
+              <p class="meta">text/html;profile=mcp-app</p>
+            </article>
+          </div>
+
+          <div class="panel handshake">
+            <div class="panel-head">
+              <h2>Run the handshake</h2>
+              <button class="btn btn-primary" id="probe" type="button">Test endpoint</button>
+            </div>
+            <p class="panel-note">
+              Calls <code>initialize</code>, <code>tools/list</code> and <code>resources/read</code> against
+              this origin, exactly as a host would.
+            </p>
+            <pre class="probe-out" id="probe-out" hidden></pre>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <span>Canvas · built on the MCP Apps extension (SEP-1865)</span>
+        <span>Stateless. Nothing you draw is stored.</span>
+      </footer>
+    </div>
+  </body>
+</html>

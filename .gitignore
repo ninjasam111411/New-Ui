@@ -1,0 +1,22 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+.env
+.env.*
+*.log
+
+# Build outputs (recreated by `npm run build`)
+public/console.js
+public/console.css
+public/canvas.css
+src/generated/
+
+# Local test scaffolding and screenshots
+public/__harness.*
+artifacts/
+
+.DS_Store
+
+canvas-mcp.zip
+.ziptest/
