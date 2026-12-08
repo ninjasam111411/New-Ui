@@ -41,22 +41,17 @@ The folder you want contains `setup.sh` and `setup.mjs`. An older zip without `s
 `node setup.mjs` inside it, or download the current zip.
 
 **macOS says “setup-macos.command” Not Opened — Apple could not verify it?** That is Gatekeeper
-vetting double-clicks only; Terminal runs the same script without asking:
+vetting double-clicks only; Terminal runs the same script without asking. Open Terminal, type
+`bash` and a space, drag `setup.sh` from the folder into the window (or type `cd`, a space, then
+drag the folder in and run `bash setup.sh`). If macOS asks whether Terminal may access Downloads,
+choose **Allow**.
 
-```bash
-# type "bash ", drag setup.sh from the folder into Terminal, press Return
-bash ~/Downloads/canvas-mcp/setup.sh      # example path
+`bash setup.sh` also clears the download flag from both scripts, so the next double-click works.
+**Move to Trash** only removes the launcher; the folder keeps working. [SETUP.md](SETUP.md) has
+the `xattr`, Privacy & Security and no-download routes.
 
-# or keep double-clicking: clear the download flag once
-cd ~/Downloads/canvas-mcp
-xattr -d com.apple.quarantine setup-macos.command
-```
-
-`bash setup.sh` clears that flag from both `setup.sh` and `setup-macos.command`, so the next
-double-click opens normally. Choosing **Move to Trash** only removes the launcher; the folder and
-`setup.sh` keep working. [SETUP.md](SETUP.md) has a no-download command too.
-
-Or double-click the file for your computer:
+Or double-click the file for your computer (macOS 15+ needs its download flag cleared first —
+`bash setup.sh` above does that):
 
 | Your computer | Double-click | Or type |
 | --- | --- | --- |

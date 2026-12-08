@@ -27,6 +27,8 @@ if [ "$(uname -s 2>/dev/null)" = "Darwin" ] && command -v xattr >/dev/null 2>&1;
     if [ -n "$(xattr -p com.apple.quarantine "$file" 2>/dev/null)" ]; then
       if xattr -d com.apple.quarantine "$file" 2>/dev/null; then
         printf "  Cleared macOS's download flag on %s\n" "$file"
+      else
+        printf "  Could not clear macOS's download flag on %s — keep starting it with: bash setup.sh\n" "$file"
       fi
     fi
   done

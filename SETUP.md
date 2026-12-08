@@ -42,7 +42,9 @@ older zip before `setup.sh` existed, run `node setup.mjs` in that folder or grab
 `bash setup.sh` needs no execute permission, no sudo and no tooling beyond Node, and it finds
 Node from Homebrew, nvm, Volta, asdf or fnm. If double-clicking did nothing, this is the fix.
 
-Double-clicking is optional:
+Double-clicking is optional. On macOS 15 and later a freshly downloaded `.command` shows the
+**Not Opened** dialog until its download flag is cleared; `bash setup.sh` clears it (see
+[macOS notes](#macos-notes)).
 
 | Your computer | Double-click |
 | --- | --- |
@@ -96,17 +98,19 @@ The dialog **“setup-macos.command” Not Opened — Apple could not verify …
 Gatekeeper checking a file that came from the internet. It is not a code error: the script is
 unsigned, as every shell script downloaded from GitHub is. Three ways past it, easiest first:
 
-```bash
-# 1. Run it through Terminal. Gatekeeper only vets double-clicks, so this never shows it.
-#    Type bash and a space, drag setup.sh from the folder into Terminal, press Return.
-bash ~/Downloads/canvas-mcp/setup.sh      # example path
-```
+1. Run it through Terminal. Gatekeeper only vets double-clicks, so this never shows the dialog.
+   Type `bash` and a space, drag `setup.sh` from the folder into the Terminal window, press
+   Return. (Or type `cd`, a space, drag the folder in, press Return, then run `bash setup.sh`.)
+   If macOS asks whether Terminal may access your Downloads folder, choose **Allow**; denying it
+   gives `Operation not permitted`.
 
-```bash
-# 2. Clear the download flag, then double-click as usual.
-cd ~/Downloads/canvas-mcp      # type cd, a space, then drag the folder into Terminal
-xattr -d com.apple.quarantine setup-macos.command
-```
+2. Clear the download flag, then double-click as usual. (`cd` to the folder: type `cd`, a space,
+   then drag the folder into Terminal.)
+
+   ```bash
+   cd ~/Downloads/canvas-mcp
+   xattr -d com.apple.quarantine setup-macos.command
+   ```
 
 3. macOS 15 and later: dismiss the dialog, then **System Settings → Privacy & Security → Open
    Anyway**, and confirm. Right-click → Open no longer bypasses this on macOS 15+.
@@ -315,6 +319,7 @@ connector at **No sign-in** and add an `Authorization: Bearer <token>` request h
 | `npm run dev` port busy | Something else owns 3000 | `node setup.mjs --port 3001`, or stop the other process |
 | Windows: `spawn npm ENOENT` | `npm.cmd` run without a shell | Use `setup-windows.cmd` or `node setup.mjs --windows` |
 | macOS: **“setup-macos.command” Not Opened — Apple could not verify …** | Gatekeeper on the downloaded, unsigned script | `cd` into the folder and run `bash setup.sh` (never vetted this way), or `xattr -d com.apple.quarantine setup-macos.command` |
+| macOS: `Operation not permitted` in Terminal | Terminal is not allowed to read Downloads | System Settings → Privacy & Security → Files and Folders → Terminal → enable Downloads, then retry |
 | macOS: double-click does nothing, or a flash and close | No execute permission, or Node missing from Finder's PATH | `bash setup.sh` in Terminal; it prints the real error and stays open |
 | Build fails on `tsc` | Stale generated file | `npm run build` again; it regenerates `src/generated/` |
 
