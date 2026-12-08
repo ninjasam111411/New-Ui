@@ -145,11 +145,11 @@ starts, so answering it there is safe.
 
 ### macOS notes
 
-The dialog **“setup-macos.command” Not Opened — Apple could not verify … is free of malware** is not
-a code error and not the wrong file. It is Gatekeeper refusing an unsigned script that arrived in a
-browser download, before a single line of Canvas runs. Click **Done**: **Move to Trash** only
-deletes the launcher, which is the entry point, not the installer. Three ways past it, easiest
-first:
+The dialog **“setup-macos.command” Not Opened — Apple could not verify … is free of
+malware** is not a code error and not the wrong file. It is Gatekeeper refusing an unsigned script
+that arrived in a browser download, before a single line of Canvas runs. Click **Done**: **Move to
+Trash** only deletes the launcher, which is the entry point, not the installer. Three ways past it,
+easiest first:
 
 1. Start it from Terminal. Terminal is not a downloaded file, so what it runs is not assessed and
    this dialog never appears. Type `bash` and a space, drag `setup.sh` from the folder into the
@@ -172,16 +172,18 @@ first:
 
 3. Click-only, macOS 15 and later: after the dialog has appeared, open **System Settings → Privacy
    & Security**, scroll to **Security**, click **Open Anyway**, then confirm with Touch ID or your
-   password. That button lives for about an hour after the blocked attempt; if it is gone, double-
-   click the launcher again and go straight back. Control-click → **Open** stopped bypassing this
-   in macOS 15 (Apple removed it in Sequoia; Sonoma and earlier still have it).
+   password. That button lives for about an hour after the blocked attempt, so go straight there;
+   if it is gone, open the launcher again to make a fresh one. Control-click → **Open** stopped
+   bypassing this in macOS 15 (Apple removed it in Sequoia; Sonoma and earlier still have it). Some
+   Macs do not list a script in that pane at all, so fall back to option 1 or 2 there.
 
 Apple drops the dialog only for software signed and notarized with a paid Apple Developer account,
 which this project does not have, and the flag belongs to each download — so it is one step per
 copy, not one per Mac. `bash setup.sh` clears the flag from both `setup.sh` and
 `setup-macos.command` itself, so after one Terminal run the double-click opens normally. No
-execute permission is needed either, and `node setup.mjs` does the same thing. A zip from before this change has no `setup.sh` (older zips
-still carry `setup-macos.command`): run `node setup.mjs` in that folder, or download the current zip.
+execute permission is needed either, and `node setup.mjs` does the same thing. A zip from before
+this change has no `setup.sh` (older zips still carry `setup-macos.command`): run `node setup.mjs`
+in that folder, or download the current zip.
 
 **One command can do all of it.** The line in [README's Quick start](README.md#quick-start) fetches
 the current `main` into `~/canvas/New-Ui-main` and runs `setup.sh`, which runs `setup.mjs`. That

@@ -15,31 +15,30 @@ Terminal window, and press Return.
 It installs, builds, then prints the address to open:
 http://localhost:3000
 
-That one Terminal run also clears the flag, so from then on you can
-double-click setup-macos.command like any other file. It is how you
-start Canvas again later.
+Leave that window open: it is the server. Closing it, or pressing
+Ctrl-C, stops Canvas, and double-clicking setup-macos.command starts it
+again. That Terminal run also cleared the flag that made macOS refuse
+the double-click, so the launcher opens normally from then on (in a
+read-only folder, keep using the command instead).
 
 
 WINDOWS
 -------
-Double-click setup-windows.cmd. Close the window to stop the server;
-double-click it again to start.
+Double-click setup-windows.cmd, and leave its window open for the same
+reason. Close it to stop the server; double-click it again to start.
 
 
 UPDATES
 -------
-You never need to download this zip again. Every start prints
-
-    system software   v1.1.0
-
-and offers any newer version with one keypress. Say "a" once and it
-updates itself from then on.
+You never need to download this zip again. Every start prints a
+"system software" line with the version you are on, and when a newer
+one exists it asks one question: y to update now, n to skip this time,
+a to always. Answer "a" once and it keeps itself current.
 
 
 MORE
 ----
-SETUP.md  - the long version, including what to do if Terminal is
-            blocked from the folder, and how to get past Gatekeeper
-            without Terminal.
-README.md - what Canvas is, and the one-line install that avoids this
+SETUP.md  - the long version: Gatekeeper without Terminal, and what to
+            do if Terminal is not allowed to read the folder.
+README.md - what Canvas is, and the one-line install that skips this
             window entirely.
