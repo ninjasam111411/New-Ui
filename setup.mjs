@@ -7,6 +7,7 @@
  *   node setup.mjs --windows   force the Windows path
  *   node setup.mjs --skip-install   build and run only
  *   node setup.mjs --no-dev         install and build, do not start
+ *   node setup.mjs --port 3001      serve on another port
  *   node setup.mjs --help
  *
  * Works as `node setup.mjs` on macOS, Linux and Windows. Double-clicking the
@@ -17,6 +18,7 @@ import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { stopChild } from "./scripts/stop-child.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)));
 const argv = process.argv.slice(2);
@@ -118,8 +120,8 @@ let chosen = detectPath();
 
 if (isTerminal && !flag("--windows") && !flag("--macos")) {
   const menu = [
-    { key: "macos", label: "macOS / Linux", hint: "npm install, then npm run dev" },
-    { key: "windows", label: "Windows", hint: "npm.cmd install through cmd.exe, then npm.cmd run dev" },
+    { key: "macos", label: "macOS / Linux", hint: "npm install, then starts the server" },
+    { key: "windows", label: "Windows", hint: "npm.cmd through cmd.exe, then starts the server" },
   ];
   console.log(`\n${bold("Install path")} ${dim("(press 1 or 2, Enter keeps the detected one)")}`);
   menu.forEach((entry, index) => {
@@ -132,6 +134,12 @@ if (isTerminal && !flag("--windows") && !flag("--macos")) {
   if (answer === "2") chosen = { key: "windows", why: "chosen now" };
 }
 
+if (chosen.key === "macos" && isWindows) {
+  fail(
+    "The macOS / Linux path runs `npm`, which Windows cannot launch without a shell.",
+    "On Windows run setup-windows.cmd, or plain `node setup.mjs`, which detects Windows.",
+  );
+}
 if (chosen.key === "windows" && !isWindows) {
   fail(
     "The Windows path runs npm.cmd through cmd.exe, which only exists on Windows.",
@@ -213,7 +221,7 @@ const urls = `  ${cyan(`http://localhost:${PORT}`)}            console + live pr
   ${cyan(`http://localhost:${PORT}/health`)}     health check`;
 
 if (flag("--no-dev")) {
-  console.log(`\nStart the server with ${cyan("npm run dev")}, then open:\n\n${urls}\n`);
+  console.log(`\nStart the server with ${cyan("node scripts/dev.mjs")} (or ${cyan("npm run dev")} to rebuild first), then open:\n\n${urls}\n`);
   console.log(`Full instructions, deployment and customising: ${bold("SETUP.md")}\n`);
   process.exit(0);
 }
@@ -232,15 +240,7 @@ const child = spawn(process.execPath, [resolve(root, "scripts", "dev.mjs")], {
   env: process.env,
 });
 
-const stop = () => {
-  if (child.exitCode !== null) return;
-  if (isWindows) {
-    // Killing the child alone can leave wrangler/workerd holding the port.
-    spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
-  } else {
-    child.kill();
-  }
-};
+const stop = () => stopChild(child);
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
 child.on("exit", (code) => {

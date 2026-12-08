@@ -11,6 +11,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { stopChild } from "./stop-child.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const isWindows = process.platform === "win32";
@@ -32,9 +33,7 @@ const args = [
 
 const child = spawn(process.execPath, args, { cwd: root, stdio: "inherit", env: process.env });
 
-const stop = () => {
-  if (child.exitCode === null) child.kill();
-};
+const stop = () => stopChild(child);
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
 child.on("exit", (code, signal) => process.exit(code ?? (signal ? 1 : 0)));

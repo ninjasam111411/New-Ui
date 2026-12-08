@@ -36,8 +36,8 @@ second command.
 - **Windows** — runs `npm.cmd install` through `cmd.exe` (Node 20.12+ refuses to spawn `.cmd`
   files directly), then `npm.cmd run dev`.
 
-In a terminal it lists both and asks which to use; press Enter for the detected one. Not a
-terminal (double-click, CI)? It detects the platform and continues. Force one with
+In a terminal it lists both and asks which to use; press Enter for the detected one. Without a
+terminal (CI, a scheduled run)? It detects the platform and continues. Force one with
 `node setup.mjs --windows` or `--macos`; add `--no-dev` to install and build without starting,
 `--skip-install` to reuse an existing `node_modules`, or `--port 3001` to move the port.
 
@@ -59,9 +59,11 @@ If you see that, the MCP server is working. The UI is the `ui://canvas/view.html
 ### Windows notes
 
 - `setup-windows.cmd` and `setup.mjs --windows` are the paths that use `cmd.exe`; plain
-  `node setup.mjs` on Windows does the same automatically.
+  `node setup.mjs` on Windows does the same automatically. `--macos` on Windows is refused with a
+  message rather than failing later.
 - `npm run dev` binds to **localhost only** on Windows, so the firewall does not prompt. Run
-  `node_modules\wrangler\bin\wrangler.js dev --ip 0.0.0.0` if another device must reach it.
+  `node node_modules\wrangler\bin\wrangler.js dev --ip 0.0.0.0 --port 3000` if another device
+  must reach it.
 - If install fails with `EPERM`, close editors, terminals and antivirus scans that hold the
   folder, then run it again.
 
