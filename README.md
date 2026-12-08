@@ -18,8 +18,8 @@ Runs on macOS, Linux and Windows. Needs Node 20 or newer.
 
 **One command (macOS and Linux).** No clicking, no manual unzip, no approval — Terminal fetches
 the current copy, then `setup.sh` installs, builds and starts the server. macOS's "Not Opened"
-dialog cannot appear: Terminal's own downloads carry no quarantine flag, and `~/canvas` is outside
-the folders macOS guards.
+dialog does not appear: Terminal's own downloads carry no quarantine flag, and `~/canvas` is
+outside the folders macOS guards.
 
 ```bash
 mkdir -p ~/canvas && curl -fsSL https://codeload.github.com/ninjasam111411/New-Ui/zip/refs/heads/main -o ~/canvas/canvas.zip && unzip -q -o ~/canvas/canvas.zip -d ~/canvas && bash ~/canvas/New-Ui-main/setup.sh

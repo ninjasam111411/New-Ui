@@ -3,7 +3,8 @@
 Canvas is an MCP server that returns an interactive UI. The model calls `render_ui`, the host
 paints the view in the conversation, and buttons and forms send messages back to the model.
 
-Everything below runs from the folder you unpacked.
+Everything below runs from the Canvas folder — the one you unpacked, or `~/canvas/New-Ui-main` if
+you used the one-line install in [README's Quick start](README.md#quick-start).
 
 ---
 
@@ -106,12 +107,11 @@ unsigned, as every shell script downloaded from GitHub is. Three ways past it, e
    If macOS asks whether Terminal may access your Downloads, Desktop or Documents folder, choose
    **Allow**; denying it gives `Operation not permitted`.
 
-2. Clear the download flag, then double-click as usual. (`cd` to the folder: type `cd`, a space,
-   then drag the folder into Terminal.)
+2. Clear the download flag, then double-click as usual. This finds the launcher wherever you put
+   it — `cd ~/Downloads` first, or `cd`, a space, and drag the folder into Terminal.
 
    ```bash
-   cd ~/Downloads/canvas-mcp
-   xattr -d com.apple.quarantine setup-macos.command
+   cd ~/Downloads && xattr -d com.apple.quarantine "$(find . -maxdepth 3 -name setup-macos.command -print -quit)"
    ```
 
 3. macOS 15 and later: dismiss the dialog, then **System Settings → Privacy & Security → Open
