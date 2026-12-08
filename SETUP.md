@@ -19,10 +19,11 @@ No API keys, no database, no accounts. Works on macOS, Linux and Windows.
 
 ## 2. Get it running (one file)
 
-Unpack the zip, then start it from Terminal — this is the path that always works:
+Unpack the zip, then start it from Terminal — this is the path that always works. Get into the
+folder first: type `cd` and a space, drag the folder from Finder into the Terminal window, press
+Return. Then:
 
 ```bash
-cd ~/Downloads/canvas-mcp     # or: type cd and a space, then drag the folder in
 bash setup.sh
 ```
 
@@ -101,8 +102,8 @@ unsigned, as every shell script downloaded from GitHub is. Three ways past it, e
 1. Run it through Terminal. Gatekeeper only vets double-clicks, so this never shows the dialog.
    Type `bash` and a space, drag `setup.sh` from the folder into the Terminal window, press
    Return. (Or type `cd`, a space, drag the folder in, press Return, then run `bash setup.sh`.)
-   If macOS asks whether Terminal may access your Downloads folder, choose **Allow**; denying it
-   gives `Operation not permitted`.
+   If macOS asks whether Terminal may access your Downloads, Desktop or Documents folder, choose
+   **Allow**; denying it gives `Operation not permitted`.
 
 2. Clear the download flag, then double-click as usual. (`cd` to the folder: type `cd`, a space,
    then drag the folder into Terminal.)
@@ -118,7 +119,8 @@ unsigned, as every shell script downloaded from GitHub is. Three ways past it, e
 The dialog's **Move to Trash** button only deletes the launcher; `setup.sh` and the rest of the
 folder keep working. `bash setup.sh` clears the download flag from both `setup.sh` and
 `setup-macos.command`, so the next double-click opens normally. No execute permission is needed
-either, and `node setup.mjs` does the same thing.
+either, and `node setup.mjs` does the same thing. A zip from before this change has neither file:
+run `node setup.mjs` in that folder, or download the current zip.
 
 A copy Terminal downloads itself never gets the download flag, so it needs no unzip step and no
 approval — this fetches the current `main`, unpacks it and starts setup:
@@ -319,7 +321,7 @@ connector at **No sign-in** and add an `Authorization: Bearer <token>` request h
 | `npm run dev` port busy | Something else owns 3000 | `node setup.mjs --port 3001`, or stop the other process |
 | Windows: `spawn npm ENOENT` | `npm.cmd` run without a shell | Use `setup-windows.cmd` or `node setup.mjs --windows` |
 | macOS: **“setup-macos.command” Not Opened — Apple could not verify …** | Gatekeeper on the downloaded, unsigned script | `cd` into the folder and run `bash setup.sh` (never vetted this way), or `xattr -d com.apple.quarantine setup-macos.command` |
-| macOS: `Operation not permitted` in Terminal | Terminal is not allowed to read Downloads | System Settings → Privacy & Security → Files and Folders → Terminal → enable Downloads, then retry |
+| macOS: `Operation not permitted` in Terminal | Terminal is not allowed to read that folder | System Settings → Privacy & Security → Files and Folders → Terminal → enable Downloads, Desktop or Documents, then retry |
 | macOS: double-click does nothing, or a flash and close | No execute permission, or Node missing from Finder's PATH | `bash setup.sh` in Terminal; it prints the real error and stays open |
 | Build fails on `tsc` | Stale generated file | `npm run build` again; it regenerates `src/generated/` |
 

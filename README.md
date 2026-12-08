@@ -44,7 +44,7 @@ The folder you want contains `setup.sh` and `setup.mjs`. An older zip without `s
 vetting double-clicks only; Terminal runs the same script without asking. Open Terminal, type
 `bash` and a space, drag `setup.sh` from the folder into the window (or type `cd`, a space, then
 drag the folder in and run `bash setup.sh`). If macOS asks whether Terminal may access Downloads,
-choose **Allow**.
+Desktop or Documents, choose **Allow**.
 
 `bash setup.sh` also clears the download flag from both scripts, so the next double-click works.
 **Move to Trash** only removes the launcher; the folder keeps working. [SETUP.md](SETUP.md) has
