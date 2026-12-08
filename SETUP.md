@@ -13,24 +13,52 @@ Everything below runs from the folder you unpacked.
 - **npm** (ships with Node).
 - Optional: a Cloudflare account if you want to deploy, and an AI client that supports MCP.
 
-No API keys, no database, no accounts.
+No API keys, no database, no accounts. Works on macOS, Linux and Windows.
 
 ---
 
-## 2. Get it running (2 commands)
+## 2. Get it running (one file)
 
-```bash
-npm run setup     # installs dependencies and builds
-npm run dev       # starts the Worker on http://localhost:3000
-```
+Unpack the zip, then run the one setup file for your computer:
 
-`npm run setup` is just `node setup.mjs`. If npm scripts are not your thing:
+| Your computer | Do this |
+| --- | --- |
+| macOS | double-click `setup-macos.command` |
+| Windows | double-click `setup-windows.cmd` |
+| Any terminal | `node setup.mjs` |
 
-```bash
-npm install
-npm run build
-npm run dev
-```
+All three run the same `setup.mjs`. It installs, builds, then starts the server — one step, no
+second command.
+
+**Two install paths, one file.** `setup.mjs` holds both:
+
+- **macOS / Linux** — runs `npm install`, then `npm run dev`.
+- **Windows** — runs `npm.cmd install` through `cmd.exe` (Node 20.12+ refuses to spawn `.cmd`
+  files directly), then `npm.cmd run dev`.
+
+In a terminal it lists both and asks which to use; press Enter for the detected one. Not a
+terminal (double-click, CI)? It detects the platform and continues. Force one with
+`node setup.mjs --windows` or `--macos`; add `--no-dev` to install and build without starting,
+`--skip-install` to reuse an existing `node_modules`, or `--port 3001` to move the port.
+
+First run takes 1–3 minutes (mostly `npm install`); after that, about 10 seconds.
+
+### Windows notes
+
+- `setup-windows.cmd` and `setup.mjs --windows` are the paths that use `cmd.exe`; plain
+  `node setup.mjs` on Windows does the same automatically.
+- `npm run dev` binds to **localhost only** on Windows, so the firewall does not prompt. Run
+  `node_modules\wrangler\bin\wrangler.js dev --ip 0.0.0.0` if another device must reach it.
+- If install fails with `EPERM`, close editors, terminals and antivirus scans that hold the
+  folder, then run it again.
+
+### macOS notes
+
+- Double-click `setup-macos.command`. If macOS refuses ("cannot be opened"), right-click it →
+  **Open** → **Open** once, or run `chmod +x setup-macos.command` first.
+- `node setup.mjs` in Terminal does the same thing.
+
+---
 
 Then open **http://localhost:3000**. You should see the console page with a live preview, the
 endpoint, and a **Test endpoint** button.
@@ -162,7 +190,10 @@ src/
   console/console.css   Console page styles
 scripts/build.mjs       Bundles the widget into the Worker and the console into public/
 public/                 Static assets served at /
-setup.mjs               The setup script
+setup.mjs               The setup script: both install paths, build, start
+setup-macos.command     macOS double-click wrapper for setup.mjs
+setup-windows.cmd       Windows double-click wrapper for setup.mjs
+scripts/dev.mjs         Dev launcher: platform bind address and port
 ```
 
 `npm run build` does five things: bundles the widget, inlines it into its HTML shell, emits
@@ -227,7 +258,9 @@ connector at **No sign-in** and add an `Authorization: Bearer <token>` request h
 | Claude connects but shows only text | Host build without MCP Apps support | Try Claude web/desktop, VS Code or ChatGPT |
 | Widget renders "no host" | The HTML was opened directly in a browser | It only works inside an MCP App host |
 | Widget is blank in Claude | Tool result had no `view` | Ask again; check `tools/call` output with curl |
-| `npm run dev` port busy | Something else owns 3000 | `npm run build && npx wrangler dev --port 3001`, or stop the other process |
+| `npm run dev` port busy | Something else owns 3000 | `node setup.mjs --port 3001`, or stop the other process |
+| Windows: `spawn npm ENOENT` | `npm.cmd` run without a shell | Use `setup-windows.cmd` or `node setup.mjs --windows` |
+| macOS: ".command" will not open | No execute permission or Gatekeeper quarantine | `chmod +x setup-macos.command`, or right-click → Open |
 | Build fails on `tsc` | Stale generated file | `npm run build` again; it regenerates `src/generated/` |
 
 Turn on Worker logs while debugging:

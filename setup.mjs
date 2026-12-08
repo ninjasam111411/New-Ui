@@ -1,22 +1,30 @@
 #!/usr/bin/env node
 /**
- * Canvas setup — what to run after you unpack the zip.
+ * Canvas setup — the one file you run after unpacking the zip.
  *
- *   node setup.mjs            install dependencies, build, print next steps
+ *   node setup.mjs             pick an install path, build, start the server
+ *   node setup.mjs --macos     force the macOS / Linux path
+ *   node setup.mjs --windows   force the Windows path
+ *   node setup.mjs --skip-install   build and run only
+ *   node setup.mjs --no-dev         install and build, do not start
  *   node setup.mjs --help
  *
- * Flags: --skip-install  --help
+ * Works as `node setup.mjs` on macOS, Linux and Windows. Double-clicking the
+ * matching helper (setup-macos.command, setup-windows.cmd) runs this file.
  */
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)));
 const argv = process.argv.slice(2);
 const flag = (name) => argv.includes(name);
+const isWindows = process.platform === "win32";
+const isTerminal = Boolean(process.stdout.isTTY);
 
-const useColor = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR;
+const useColor = isTerminal && !process.env.NO_COLOR && process.env.TERM !== "dumb";
 const paint = (code) => (text) => (useColor ? `\u001b[${code}m${text}\u001b[0m` : text);
 const bold = paint("1");
 const dim = paint("2");
@@ -25,90 +33,204 @@ const yellow = paint("33");
 const red = paint("31");
 const cyan = paint("36");
 
-const PORT = 3000;
+const portIndex = argv.indexOf("--port");
+if (portIndex !== -1) {
+  const value = Number(argv[portIndex + 1]);
+  if (!Number.isInteger(value) || value < 1 || value > 65535) {
+    console.error("✗ --port needs a whole number between 1 and 65535.");
+    process.exit(1);
+  }
+  process.env.PORT = String(value);
+}
+const PORT = Number(process.env.PORT || 3000);
+
+const PATHS = {
+  macos: {
+    name: "macOS / Linux",
+    npm: "npm",
+    // npm ships as a shell script here; Windows is the only place that needs a shell.
+    shell: false,
+    install: ["install", "--no-audit", "--no-fund"],
+  },
+  windows: {
+    name: "Windows",
+    npm: "npm.cmd",
+    // Node 20.12+ refuses to spawn .cmd files without a shell (CVE-2024-27980).
+    shell: true,
+    install: ["install", "--no-audit", "--no-fund"],
+  },
+};
 
 if (flag("--help") || flag("-h")) {
   console.log(`
-${bold("Canvas setup")}
+${bold("Canvas setup")} ${dim("— one file, two install paths")}
 
-  node setup.mjs                 install dependencies and build
-  node setup.mjs --skip-install  build only
+  node setup.mjs                 detect the platform, install, build, start
+  node setup.mjs --macos         force the macOS / Linux path
+  node setup.mjs --windows       force the Windows path
+  node setup.mjs --skip-install  build and start without touching node_modules
+  node setup.mjs --no-dev        install and build, then stop
+  node setup.mjs --port 3001     serve on another port
 
-After setup:  ${cyan("npm run dev")}   then open ${cyan(`http://localhost:${PORT}`)}
+Or double-click ${bold("setup-macos.command")} (macOS) / ${bold("setup-windows.cmd")} (Windows).
+
+After setup, ${cyan("npm run dev")} serves http://localhost:${PORT}.
 Read ${bold("SETUP.md")} for connecting Claude, ChatGPT, VS Code and deploying.
 `);
   process.exit(0);
 }
 
-const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-const total = flag("--skip-install") ? 2 : 3;
-let step = 0;
-
-function heading(text) {
-  step += 1;
-  console.log(`\n${dim(`[${step}/${total}]`)} ${bold(text)}`);
-}
-
 function fail(message, hint) {
   console.error(`\n${red("✗")} ${message}`);
-  if (hint) console.error(dim(hint));
+  if (hint) console.error(`  ${dim(hint)}`);
   process.exit(1);
-}
-
-function run(args) {
-  const result = spawnSync(npm, args, {
-    cwd: root,
-    stdio: "inherit",
-    env: process.env,
-    // Windows cannot spawn npm.cmd without a shell since Node 20.12 (CVE-2024-27980).
-    shell: process.platform === "win32",
-  });
-  if (result.error) fail(`Could not run npm ${args.join(" ")}`, result.error.message);
-  if (result.status !== 0) fail(`npm ${args.join(" ")} exited with ${result.status}`);
 }
 
 console.log(`
 ${bold("◍  Canvas")} ${dim("— an MCP App server")}
 ${dim("Sets up the server that hands Claude, ChatGPT and VS Code an interactive UI.")}`);
 
+/* ------------------------------------------------------------ 1. Node */
+
 const major = Number(process.versions.node.split(".")[0] ?? 0);
 if (!Number.isFinite(major) || major < 20) {
+  const install =
+    process.platform === "darwin"
+      ? "Install with:  brew install node     (or download from https://nodejs.org)"
+      : isWindows
+        ? "Install with:  winget install OpenJS.NodeJS.LTS     (or download from https://nodejs.org)"
+        : "Get 20+ from https://nodejs.org or with nvm: https://github.com/nvm-sh/nvm";
+  fail(`Node ${process.versions.node} is too old. Canvas needs Node 20 or newer.`, install);
+}
+console.log(`${green("✓")} node ${process.versions.node} on ${process.platform}`);
+
+/* ---------------------------------------------------- 2. Install path */
+
+function detectPath() {
+  if (flag("--windows")) return { key: "windows", why: "chosen with --windows" };
+  if (flag("--macos")) return { key: "macos", why: "chosen with --macos" };
+  if (isWindows) return { key: "windows", why: "this is Windows" };
+  return { key: "macos", why: process.platform === "darwin" ? "this is macOS" : "Unix-like system" };
+}
+
+let chosen = detectPath();
+
+if (isTerminal && !flag("--windows") && !flag("--macos")) {
+  const menu = [
+    { key: "macos", label: "macOS / Linux", hint: "npm install, then npm run dev" },
+    { key: "windows", label: "Windows", hint: "npm.cmd install through cmd.exe, then npm.cmd run dev" },
+  ];
+  console.log(`\n${bold("Install path")} ${dim("(press 1 or 2, Enter keeps the detected one)")}`);
+  menu.forEach((entry, index) => {
+    const mark = entry.key === chosen.key ? cyan("→") : " ";
+    console.log(`  ${mark} ${index + 1}. ${entry.label.padEnd(14)} ${dim(entry.hint)}`);
+  });
+
+  const answer = await awaitQuestion("  Choice: ");
+  if (answer === "1") chosen = { key: "macos", why: "chosen now" };
+  if (answer === "2") chosen = { key: "windows", why: "chosen now" };
+}
+
+if (chosen.key === "windows" && !isWindows) {
   fail(
-    `Node ${process.versions.node} is too old. Canvas needs Node 20 or newer.`,
-    "Install a current Node from https://nodejs.org and run this again.",
+    "The Windows path runs npm.cmd through cmd.exe, which only exists on Windows.",
+    "On macOS or Linux run `node setup.mjs` (or `node setup.mjs --macos`).",
   );
 }
-console.log(`${green("✓")} node ${process.versions.node}`);
+
+const plan = PATHS[chosen.key];
+console.log(
+  `${green("✓")} install path: ${bold(plan.name)} ${dim(`(${chosen.why})`)}`,
+);
+
+/* ----------------------------------------------------- 3. Run helpers */
+
+function awaitQuestion(prompt) {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  return new Promise((resolveAnswer) => {
+    rl.question(prompt, (answer) => {
+      rl.close();
+      resolveAnswer(answer.trim());
+    });
+  });
+}
+
+function runSync(args, what) {
+  // `shell: true` with an args array is deprecated (DEP0190), so a shell gets one command string.
+  const result = plan.shell
+    ? spawnSync([plan.npm, ...args].join(" "), {
+        cwd: root,
+        stdio: "inherit",
+        env: process.env,
+        shell: true,
+      })
+    : spawnSync(plan.npm, args, { cwd: root, stdio: "inherit", env: process.env });
+  if (result.error) fail(`Could not run ${plan.npm} ${args.join(" ")} — ${what}`, result.error.message);
+  if (result.status !== 0) {
+    fail(
+      `${plan.npm} ${args.join(" ")} exited with ${result.status ?? result.signal}.`,
+      chosen.key === "windows"
+        ? "Close every program holding this folder, then run setup-windows.cmd again."
+        : "Check that npm is on your PATH (`npm -v`), then run this again.",
+    );
+  }
+}
+
+const startedAt = Date.now();
+const total = flag("--skip-install") ? 2 : 3;
+let step = 0;
+function heading(text) {
+  step += 1;
+  console.log(`\n${dim(`[${step}/${total}]`)} ${bold(text)}`);
+}
+
+/* -------------------------------------------------- 4. Install + build */
 
 if (!flag("--skip-install")) {
-  heading("Installing dependencies");
-  if (existsSync(resolve(root, "node_modules")) && existsSync(resolve(root, "node_modules/@modelcontextprotocol/sdk"))) {
-    console.log(dim("node_modules already present — running npm install to keep the lockfile honest"));
-  }
-  run(["install", "--no-audit", "--no-fund"]);
+  heading(`Installing dependencies ${dim(`(${plan.name})`)}`);
+  const ready =
+    existsSync(resolve(root, "node_modules")) &&
+    existsSync(resolve(root, "node_modules/@modelcontextprotocol/sdk"));
+  if (ready) console.log(dim("node_modules already present — running install to keep the lockfile honest"));
+  runSync(plan.install, "install");
 }
 
 heading("Building the widget, the Worker and the console");
-run(["run", "build"]);
+runSync(["run", "build"], "build");
 
-heading("Ready");
-console.log(`
-${green("✓")} Everything compiled. Start the server with:
+const seconds = Math.round((Date.now() - startedAt) / 1000);
+console.log(`\n${green("✓")} Installed and built in ${seconds}s with the ${bold(plan.name)} path.`);
 
-  ${cyan("npm run dev")}
-
-Then open:
-
-  ${cyan(`http://localhost:${PORT}`)}            console + live preview
+const urls = `  ${cyan(`http://localhost:${PORT}`)}            console + live preview
   ${cyan(`http://localhost:${PORT}/mcp`)}        MCP endpoint (Streamable HTTP, stateless)
-  ${cyan(`http://localhost:${PORT}/health`)}     health check
+  ${cyan(`http://localhost:${PORT}/health`)}     health check`;
 
-${bold("Connect a client")}
+if (flag("--no-dev")) {
+  console.log(`\nStart the server with ${cyan("npm run dev")}, then open:\n\n${urls}\n`);
+  console.log(`Full instructions, deployment and customising: ${bold("SETUP.md")}\n`);
+  process.exit(0);
+}
 
-  Claude Code       ${dim("claude mcp add --transport http canvas " + `http://localhost:${PORT}/mcp`)}
-  Claude / ChatGPT  add a custom connector with that URL, authentication ${bold("No sign-in")}
-                    ${yellow("(claude.ai fetches over the public internet: deploy first — see SETUP.md)")}
-  VS Code           run ${bold("MCP: List Servers")} after the .vscode/mcp.json file in this repo is picked up
+/* -------------------------------------------------------- 5. Serve it */
 
-Full instructions, deployment and customising: ${bold("SETUP.md")}
-`);
+heading("Starting the server");
+console.log(dim(`  ${plan.npm} run dev  ${isWindows ? "(localhost only on Windows by default)" : "(listens on 0.0.0.0)"}`));
+console.log(`\nOpen ${cyan(`http://localhost:${PORT}`)} once the first request is served.`);
+console.log(dim("Press Ctrl+C to stop. Nothing else to install.\n"));
+
+const child = plan.shell
+  ? spawn(`${plan.npm} run dev`, { cwd: root, stdio: "inherit", env: process.env, shell: true })
+  : spawn(plan.npm, ["run", "dev"], { cwd: root, stdio: "inherit", env: process.env });
+
+const stop = () => {
+  if (child.exitCode === null) child.kill();
+};
+process.on("SIGINT", stop);
+process.on("SIGTERM", stop);
+child.on("exit", (code) => {
+  process.exit(code ?? 0);
+});
+child.on("error", (error) => {
+  fail("The dev server could not start.", error.message);
+});
+

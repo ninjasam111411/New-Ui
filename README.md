@@ -14,15 +14,20 @@ implement MCP Apps render it inline; text-only clients get the summary.
 
 ## Quick start
 
-Node 20 or newer. From the folder you unpacked:
+Runs on macOS, Linux and Windows. Needs Node 20 or newer.
 
-```bash
-npm run setup
-npm run dev
-```
+| Your computer | Run |
+| --- | --- |
+| macOS | double-click **`setup-macos.command`** (or `node setup.mjs`) |
+| Windows | double-click **`setup-windows.cmd`** (or `node setup.mjs`) |
+| Any terminal | `node setup.mjs` |
 
-Open <http://localhost:3000> for the console, live preview and connect instructions.
-Full walkthrough in [SETUP.md](SETUP.md).
+One file does the work — `setup.mjs` — with two install paths inside it: macOS/Linux runs
+`npm`, Windows runs `npm.cmd` through `cmd.exe`. On a terminal it asks which one to use; it
+detects the platform otherwise. Both end with the server running on <http://localhost:3000>.
+
+Flags: `--macos` / `--windows` force a path, `--port 3001` moves the port, `--skip-install`
+reuses `node_modules`, `--no-dev` installs and builds without starting. Full walkthrough in [SETUP.md](SETUP.md).
 
 ## Connect
 
@@ -61,8 +66,8 @@ Blocks: `heading`, `text`, `stats`, `card`, `table`, `chart`, `actions`, `form`.
 
 | Command | Does |
 | --- | --- |
-| `npm run setup` | Install and build, then print next steps |
-| `npm run dev` | Build and serve on `0.0.0.0:3000` |
+| `npm run setup` | Same as `node setup.mjs`: install, build, start |
+| `npm run dev` | Build, then serve on port 3000 (`0.0.0.0` on macOS/Linux, localhost on Windows) |
 | `npm run build` | Bundle widget, Worker and console; typecheck |
 | `npm run typecheck` | Generate the widget module, then `tsc --noEmit` |
 | `npm run deploy` | Build, then `wrangler deploy` to your Cloudflare account |

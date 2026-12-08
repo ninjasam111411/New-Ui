@@ -6,9 +6,10 @@
   "description": "Canvas — an MCP App server that gives Claude, ChatGPT and any MCP host an interactive UI to draw and drive.",
   "scripts": {
     "setup": "node setup.mjs",
+    "start": "node setup.mjs",
     "build": "node scripts/build.mjs && tsc --noEmit",
     "typecheck": "node scripts/build.mjs --types && tsc --noEmit",
-    "dev": "npm run build && wrangler dev --ip 0.0.0.0 --port 3000",
+    "dev": "npm run build && node scripts/dev.mjs",
     "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
@@ -24,5 +25,6 @@
   },
   "engines": {
     "node": ">=20"
-  }
+  },
+  "os": ["darwin", "linux", "win32"]
 }
