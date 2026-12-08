@@ -43,6 +43,19 @@ terminal (double-click, CI)? It detects the platform and continues. Force one wi
 
 First run takes 1–3 minutes (mostly `npm install`); after that, about 10 seconds.
 
+Then open **http://localhost:3000**. You should see the console page with a live preview, the
+endpoint, and a **Test endpoint** button.
+
+Click **Test endpoint**. A healthy server answers with:
+
+```
+initialize      → canvas 1.0.0 · protocol 2025-06-18
+tools/list      → render_ui, describe_blocks, canvas_event
+resources/read  → text/html;profile=mcp-app · ~23 kB
+```
+
+If you see that, the MCP server is working. The UI is the `ui://canvas/view.html` resource.
+
 ### Windows notes
 
 - `setup-windows.cmd` and `setup.mjs --windows` are the paths that use `cmd.exe`; plain
@@ -57,21 +70,6 @@ First run takes 1–3 minutes (mostly `npm install`); after that, about 10 secon
 - Double-click `setup-macos.command`. If macOS refuses ("cannot be opened"), right-click it →
   **Open** → **Open** once, or run `chmod +x setup-macos.command` first.
 - `node setup.mjs` in Terminal does the same thing.
-
----
-
-Then open **http://localhost:3000**. You should see the console page with a live preview, the
-endpoint, and a **Test endpoint** button.
-
-Click **Test endpoint**. A healthy server answers with:
-
-```
-initialize      → canvas 1.0.0 · protocol 2025-06-18
-tools/list      → render_ui, describe_blocks, canvas_event
-resources/read  → text/html;profile=mcp-app · ~23 kB
-```
-
-If you see that, the MCP server is working. The UI is the `ui://canvas/view.html` resource.
 
 ### The three URLs
 
