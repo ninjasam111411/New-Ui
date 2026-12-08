@@ -116,10 +116,11 @@ updates now and on every start afterwards. `a` writes `.canvas-config.json` in t
 | `node setup.mjs --no-update-check` | skip the check for this run |
 
 An update is the zip GitHub builds for a browser download, unpacked over the folder you installed
-in. `node_modules`, `.canvas-config.json` and files you added are kept; `package.json` and the
-source are replaced; `npm install` runs only when the dependencies changed. Then the build runs and
-setup restarts itself, so the version that starts is the new one. Nothing lands in Downloads, so
-there is no download flag and no Gatekeeper dialog.
+in. `node_modules`, `.canvas-config.json` and files you added stay; shipped files are replaced, and
+any of those you edited is copied into `.canvas-backups/<version>-<time>/` first, so change the
+look in a release and your version survives; `npm install` runs only when the dependencies changed.
+Then the build runs and setup restarts itself, so the version that starts is the new one. Nothing
+lands in Downloads, so there is no download flag and no Gatekeeper dialog.
 
 The console page shows the same version under **System software**, with a **Check again** button.
 That page can report an update but not install one: a browser cannot rebuild the server, so the
@@ -301,6 +302,7 @@ scripts/dev.mjs         Dev launcher: platform bind address and port
 scripts/stop-child.mjs  One shutdown path: kills the whole process tree on Windows
 scripts/update.mjs      Version check, download and the in-place update
 .canvas-config.json     Your update preference (created when you choose one)
+.canvas-backups/        Copies of files an update replaced (created when needed)
 ```
 
 `npm run build` does five things: bundles the widget, inlines it into its HTML shell, emits

@@ -23,3 +23,6 @@ canvas-mcp.zip
 
 # The update preference written by `node setup.mjs --auto-update`
 .canvas-config.json
+
+# Copies of edited files an update replaced
+.canvas-backups/

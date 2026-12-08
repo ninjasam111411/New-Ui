@@ -73,7 +73,8 @@ When a newer release exists it adds one line and one question, one keypress each
 - **a** updates now and on every start after it, without asking again.
 
 An update happens inside the folder you already installed: it replaces the files a release ships,
-keeps `node_modules` and anything you added, reinstalls only when the dependencies changed, and
+keeps `node_modules` and files you added, copies any shipped file you edited into
+`.canvas-backups/` before replacing it, reinstalls only when the dependencies changed, and
 rebuilds. The console, the endpoint and the port stay the same.
 
 | Command | Does |

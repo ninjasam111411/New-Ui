@@ -11,10 +11,10 @@
  * left alone.
  */
 import { spawnSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 
 /** Used only when package.json has no usable `repository` field. */
 export const DEFAULT_REPO = "ninjasam111411/New-Ui";
@@ -23,6 +23,9 @@ export const CONFIG_FILE = ".canvas-config.json";
 
 const CHECK_TIMEOUT_MS = 3000;
 const DOWNLOAD_TIMEOUT_MS = 60_000;
+
+/** Packaging metadata: replaced, but never worth keeping a copy of. */
+const NO_BACKUP = new Set(["package.json", "package-lock.json"]);
 
 /** Files an update must never overwrite: installed deps, git data, your settings. */
 const KEEP = new Set([
@@ -76,12 +79,16 @@ export function compareVersions(a, b) {
 function endpoints(manifest, options = {}) {
   const repo = options.repo ?? repoFromManifest(manifest);
   const branch = options.branch ?? process.env.CANVAS_BRANCH ?? DEFAULT_BRANCH;
+  const override = process.env.CANVAS_VERSION_URL;
   return {
     repo,
     branch,
-    versionUrl:
-      process.env.CANVAS_VERSION_URL ??
-      `https://raw.githubusercontent.com/${repo}/${branch}/package.json`,
+    // The API answers from the repository itself; raw.githubusercontent.com is a
+    // CDN that can serve the file from before the last push for minutes, which
+    // would report "up to date" right when a release lands. The API is tried
+    // first and raw is the fallback for a rate-limited or blocked API.
+    apiUrl: override ?? `https://api.github.com/repos/${repo}/contents/package.json?ref=${branch}`,
+    versionUrl: override ?? `https://raw.githubusercontent.com/${repo}/${branch}/package.json`,
     zipUrl:
       options.zipUrl ??
       process.env.CANVAS_ZIP_URL ??
@@ -130,27 +137,36 @@ export async function checkForUpdate(root, options = {}) {
   const manifest = options.manifest ?? (await readManifest(root));
   const current = String(manifest.version ?? "0.0.0");
   const urls = endpoints(manifest, options);
+  const sources = [
+    { url: urls.apiUrl, accept: "application/vnd.github.raw+json" },
+    { url: urls.versionUrl, accept: "application/json" },
+  ];
 
-  try {
-    const response = await fetch(fresh(urls.versionUrl), {
-      cache: "no-store",
-      signal: AbortSignal.timeout(options.timeout ?? CHECK_TIMEOUT_MS),
-      headers: { accept: "application/json", "user-agent": `canvas/${current}` },
-    });
-    if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
-    const remote = JSON.parse(await response.text());
-    const latest = typeof remote?.version === "string" ? remote.version : "";
-    if (!latest) throw new Error("no version in the remote package.json");
+  let lastError = null;
+  for (const source of sources) {
+    try {
+      const response = await fetch(fresh(source.url), {
+        cache: "no-store",
+        signal: AbortSignal.timeout(options.timeout ?? CHECK_TIMEOUT_MS),
+        headers: { accept: source.accept, "user-agent": `canvas/${current}` },
+      });
+      if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
+      const remote = JSON.parse(await response.text());
+      const latest = typeof remote?.version === "string" ? remote.version : "";
+      if (!latest) throw new Error("no version in the remote package.json");
 
-    return {
-      ...urls,
-      current,
-      latest,
-      updateAvailable: compareVersions(latest, current) > 0,
-    };
-  } catch (error) {
-    return { ...urls, current, latest: null, updateAvailable: false, error: reason(error) };
+      return {
+        ...urls,
+        current,
+        latest,
+        updateAvailable: compareVersions(latest, current) > 0,
+      };
+    } catch (error) {
+      lastError = error;
+    }
   }
+
+  return { ...urls, current, latest: null, updateAvailable: false, error: reason(lastError) };
 }
 
 function extract(zipPath, destination) {
@@ -185,6 +201,26 @@ async function onlyFolder(directory) {
   const folders = entries.filter((entry) => entry.isDirectory());
   if (folders.length !== 1) throw new Error("the download did not look like a Canvas folder");
   return join(directory, folders[0].name);
+}
+
+/** Keep the newest few backup folders: an update should not fill the disk. */
+async function pruneBackups(root, keep) {
+  const base = resolve(root, ".canvas-backups");
+  try {
+    const entries = await readdir(base, { withFileTypes: true });
+    const folders = [];
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const info = await stat(join(base, entry.name));
+      folders.push({ name: entry.name, time: info.mtimeMs });
+    }
+    folders.sort((a, b) => b.time - a.time);
+    for (const folder of folders.slice(keep)) {
+      await rm(join(base, folder.name), { recursive: true, force: true });
+    }
+  } catch {
+    // No backups yet, or one is locked: leaving an extra folder is harmless.
+  }
 }
 
 function dependencies(text) {
@@ -248,10 +284,12 @@ export async function applyUpdate(root, options = {}) {
     const before = await readFile(resolve(root, "package.json"), "utf8");
     log("replacing files (node_modules and your settings are kept)");
 
-    // Only write what actually differs. It keeps the update quick, and it means
-    // a launcher or config the running process has open is not rewritten for
-    // nothing.
+    // Only write what actually differs. It keeps the update quick, it means a
+    // launcher the running process has open is not rewritten for nothing, and it
+    // is how an edited file is noticed before it is replaced.
+    const backupRoot = join(root, ".canvas-backups", `${manifest.version ?? "0.0.0"}-${Date.now()}`);
     let filesUpdated = 0;
+    let filesBackedUp = 0;
     await cp(source, root, {
       recursive: true,
       force: true,
@@ -268,7 +306,15 @@ export async function applyUpdate(root, options = {}) {
         if (isFolder) return true;
         try {
           const current = join(root, relative(source, path));
-          if (readFileSync(current).equals(readFileSync(path))) return false;
+          const currentBytes = readFileSync(current);
+          if (currentBytes.equals(readFileSync(path))) return false;
+          // The released file differs. Keep the user's copy before overwriting it.
+          if (!NO_BACKUP.has(name)) {
+            const rescued = join(backupRoot, relative(source, path));
+            mkdirSync(dirname(rescued), { recursive: true });
+            copyFileSync(current, rescued);
+            filesBackedUp += 1;
+          }
         } catch {
           // Not there yet, or unreadable: copy it.
         }
@@ -276,6 +322,8 @@ export async function applyUpdate(root, options = {}) {
         return true;
       },
     });
+    if (filesBackedUp > 0) await pruneBackups(root, 3);
+
     const after = await readFile(resolve(root, "package.json"), "utf8");
 
     return {
@@ -283,6 +331,8 @@ export async function applyUpdate(root, options = {}) {
       version: String(incoming.version ?? latest ?? "0.0.0"),
       bytes: bytes.length,
       filesUpdated,
+      filesBackedUp,
+      backupDir: filesBackedUp > 0 ? relative(root, backupRoot) : "",
       dependenciesChanged: dependencies(before) !== dependencies(after),
     };
   } finally {
@@ -290,4 +340,3 @@ export async function applyUpdate(root, options = {}) {
   }
 }
 
-export { reason as describeError };

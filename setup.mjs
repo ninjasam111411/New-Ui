@@ -58,9 +58,11 @@ if (portArg !== undefined) {
 }
 const PORT = Number(process.env.PORT || 3000);
 
+let manifest;
 let VERSION = "0.0.0";
 try {
-  VERSION = String((await readManifest(root)).version ?? VERSION);
+  manifest = await readManifest(root);
+  VERSION = String(manifest.version ?? VERSION);
 } catch {
   fail("package.json is missing next to setup.mjs.", "Unzip the whole Canvas folder, then run this again.");
 }
@@ -144,7 +146,7 @@ if (autoIndex !== -1) {
 }
 
 if (flag("--check")) {
-  const state = await checkForUpdate(root, { timeout: 15_000 });
+  const state = await checkForUpdate(root, { manifest, timeout: 15_000 });
   if (state.error) {
     console.log(`Canvas ${state.current} — could not check for updates (${state.error})`);
   } else if (state.updateAvailable) {
@@ -157,7 +159,7 @@ if (flag("--check")) {
 }
 
 if (flag("--update")) {
-  const state = await checkForUpdate(root, { timeout: 15_000 });
+  const state = await checkForUpdate(root, { manifest, timeout: 15_000 });
   if (state.error) {
     fail(
       `Could not check for updates: ${state.error}`,
@@ -171,11 +173,7 @@ if (flag("--update")) {
   console.log(`\n${bold(`Canvas ${state.current} → ${state.latest}`)}`);
   const result = await updateNow(state);
   if (!result) process.exit(1);
-  relaunch({
-    updatedTo: result.version,
-    extra: ["--no-dev"],
-    dependenciesChanged: result.dependenciesChanged,
-  });
+  relaunch({ extra: ["--no-dev"], dependenciesChanged: result.dependenciesChanged });
 }
 
 function fail(message, hint) {
@@ -208,13 +206,11 @@ const updatesOff = flag("--no-update-check") || process.env.CANVAS_NO_UPDATE_CHE
 if (updatesOff) {
   console.log(`   ${dim("update check")}      ${dim("skipped for this run")}`);
 } else {
-  const state = await checkForUpdate(root);
+  const state = await checkForUpdate(root, { manifest });
   if (state.error) {
     console.log(`   ${dim("update check")}      ${dim(`could not reach GitHub (${state.error})`)}`);
   } else if (!state.updateAvailable) {
     console.log(`   ${dim("update check")}      ${green("✓")} up to date`);
-  } else if (process.env.CANVAS_UPDATED_TO === state.latest) {
-    console.log(`   ${dim("update check")}      ${green("✓")} ${state.latest} installed`);
   } else {
     console.log(`   ${dim("update check")}      ${cyan(`${state.latest} available`)}`);
     await offerUpdate(state);
@@ -323,6 +319,13 @@ async function updateNow(state) {
         }`,
       )}`,
     );
+    if (result.filesBackedUp > 0) {
+      console.log(
+        dim(
+          `  ${result.filesBackedUp} edited file${result.filesBackedUp === 1 ? "" : "s"} kept in ${result.backupDir}/ before replacing them`,
+        ),
+      );
+    }
     return result;
   } catch (error) {
     console.error(`\n${red("✗")} Update failed: ${error instanceof Error ? error.message : String(error)}`);
@@ -337,7 +340,7 @@ async function offerUpdate(state) {
   if (config.autoUpdate === true) {
     console.log(`   ${dim("updating automatically — turn this off with: node setup.mjs --auto-update off")}`);
     const result = await updateNow(state);
-    if (result) relaunch({ updatedTo: result.version, dependenciesChanged: result.dependenciesChanged });
+    if (result) relaunch({ dependenciesChanged: result.dependenciesChanged });
     return;
   }
 
@@ -360,7 +363,7 @@ async function offerUpdate(state) {
   }
   if (answer === "y" || answer === "a") {
     const result = await updateNow(state);
-    if (result) relaunch({ updatedTo: result.version, dependenciesChanged: result.dependenciesChanged });
+    if (result) relaunch({ dependenciesChanged: result.dependenciesChanged });
     return;
   }
   console.log(`   ${dim("not now — the same question comes back next time")}`);
@@ -371,7 +374,7 @@ async function offerUpdate(state) {
  * the flags and the build steps can all change in an update, so nothing older
  * than the new files should finish the job.
  */
-function relaunch({ updatedTo, extra = [], dependenciesChanged = false } = {}) {
+function relaunch({ extra = [], dependenciesChanged = false } = {}) {
   // A release that changed the dependencies has to install them, even when the
   // caller asked to skip the install on the way in.
   const args = argv.filter((arg) => arg !== "--update" && !(dependenciesChanged && arg === "--skip-install"));
@@ -384,7 +387,7 @@ function relaunch({ updatedTo, extra = [], dependenciesChanged = false } = {}) {
   const result = spawnSync(process.execPath, [resolve(root, "setup.mjs"), ...args], {
     cwd: root,
     stdio: "inherit",
-    env: updatedTo ? { ...process.env, CANVAS_UPDATED_TO: updatedTo } : process.env,
+    env: process.env,
   });
   if (result.error) {
     fail("Canvas updated, but could not restart itself.", "Run the same command again.");

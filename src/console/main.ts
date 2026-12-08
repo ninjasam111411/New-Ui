@@ -107,9 +107,12 @@ async function checkUpdates(): Promise<void> {
   }
 
   try {
+    // The API, not raw.githubusercontent.com: the raw CDN can serve the file from
+    // before the last push for minutes, which reads as "up to date" just when a
+    // release lands.
     const response = await fetch(
-      `https://raw.githubusercontent.com/${CANVAS_REPO}/main/package.json?t=${Date.now()}`,
-      { cache: "no-store" },
+      `https://api.github.com/repos/${CANVAS_REPO}/contents/package.json?ref=main&t=${Date.now()}`,
+      { cache: "no-store", headers: { accept: "application/vnd.github.raw+json" } },
     );
     if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
     const remote: unknown = await response.json();
@@ -127,7 +130,9 @@ async function checkUpdates(): Promise<void> {
 
     setSystem("pending", `${latest} available`);
     systemNote.replaceChildren(
-      document.createTextNode(`Canvas ${latest} is out. In Terminal, in this folder: `),
+      document.createTextNode(
+        `Canvas ${latest} is out. Stop the server with Ctrl+C, then in this folder: `,
+      ),
       inlineCode("node setup.mjs --update"),
       document.createTextNode(" — or turn on automatic updates with "),
       inlineCode("node setup.mjs --auto-update on"),
