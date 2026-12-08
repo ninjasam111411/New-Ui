@@ -1,0 +1,45 @@
+Canvas — read this first
+========================
+
+If macOS said "setup-macos.command" Not Opened, you are using the right
+file. macOS refuses unsigned scripts that arrived in a download, before
+Canvas runs at all. Nothing is broken.
+
+
+MAC
+---
+Open Terminal: press Command-Space, type Terminal, press Return.
+Then type "bash" and a space, drag setup.sh from this folder into the
+Terminal window, and press Return.
+
+It installs, builds, then prints the address to open:
+http://localhost:3000
+
+That one Terminal run also clears the flag, so from then on you can
+double-click setup-macos.command like any other file. It is how you
+start Canvas again later.
+
+
+WINDOWS
+-------
+Double-click setup-windows.cmd. Close the window to stop the server;
+double-click it again to start.
+
+
+UPDATES
+-------
+You never need to download this zip again. Every start prints
+
+    system software   v1.1.0
+
+and offers any newer version with one keypress. Say "a" once and it
+updates itself from then on.
+
+
+MORE
+----
+SETUP.md  - the long version, including what to do if Terminal is
+            blocked from the folder, and how to get past Gatekeeper
+            without Terminal.
+README.md - what Canvas is, and the one-line install that avoids this
+            window entirely.

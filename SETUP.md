@@ -161,11 +161,14 @@ first:
    unzipped it, including a second copy of the folder:
 
    ```bash
-   cd ~/Downloads && xattr -d com.apple.quarantine "$(find . -maxdepth 4 -name setup-macos.command -print -quit)"
+   cd ~/Downloads
+   f=$(find . -maxdepth 4 -name setup-macos.command -print -quit)
+   [ -n "$f" ] && xattr -d com.apple.quarantine "$f" && echo "cleared — double-click it now"
    ```
 
-   Change `~/Downloads` if the folder is somewhere else. If it prints `No such file` or
-   `No such xattr`, the folder is not there, or already clear: just double-click the launcher.
+   Change `~/Downloads` if the folder is somewhere else. It answers `cleared` when it worked and
+   `No such xattr` when the launcher was already clear, in both cases double-click it. Nothing at
+   all means `find` never saw the folder, so check the path.
 
 3. Click-only, macOS 15 and later: after the dialog has appeared, open **System Settings → Privacy
    & Security**, scroll to **Security**, click **Open Anyway**, then confirm with Touch ID or your
@@ -304,6 +307,7 @@ src/
   console/console.css   Console page styles
 scripts/build.mjs       Bundles the widget into the Worker and the console into public/
 public/                 Static assets served at /
+1-READ-ME-FIRST.txt     One page on what to run, for macOS and Windows
 setup.mjs               The setup script: both install paths, build, start
 setup.sh                Terminal launcher: finds Node, then runs setup.mjs
 setup-macos.command     macOS double-click wrapper for setup.sh
@@ -381,7 +385,7 @@ connector at **No sign-in** and add an `Authorization: Bearer <token>` request h
 | Update check prints **could not reach GitHub** | No network, a proxy, or GitHub is down | Canvas starts normally; `node setup.mjs --update` once you are back online |
 | **Update failed** | The download host had not caught up with the push | Nothing was changed; run `node setup.mjs --update` again in a minute |
 | Windows: `spawn npm ENOENT` | `npm.cmd` run without a shell | Use `setup-windows.cmd` or `node setup.mjs --windows` |
-| macOS: **“setup-macos.command” Not Opened — Apple could not verify …** | Gatekeeper on the downloaded, unsigned script — the file is the right one | `cd` into the folder and run `bash setup.sh` (Terminal is never vetted this way), or clear the flag with `xattr -d com.apple.quarantine` and double-click, or **Open Anyway** in Privacy & Security ([detail](#macos-notes)) |
+| macOS: **“setup-macos.command” Not Opened — Apple could not verify …** | Gatekeeper refusing an unsigned script from a download — the file is the right one | `bash setup.sh` in that folder (Terminal is never vetted this way), or clear the flag and double-click, or **Open Anyway** ([macOS notes](#macos-notes)) |
 | macOS: `Operation not permitted` in Terminal | Terminal is not allowed to read that folder | System Settings → Privacy & Security → Files and Folders → Terminal → enable Downloads, Desktop or Documents, then retry |
 | macOS: double-click does nothing, or a flash and close | No execute permission, or Node missing from Finder's PATH | `bash setup.sh` in Terminal; it prints the real error and stays open |
 | Build fails on `tsc` | Stale generated file | `npm run build` again; it regenerates `src/generated/` |
