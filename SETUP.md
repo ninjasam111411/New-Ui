@@ -122,16 +122,11 @@ folder keep working. `bash setup.sh` clears the download flag from both `setup.s
 either, and `node setup.mjs` does the same thing. A zip from before this change has neither file:
 run `node setup.mjs` in that folder, or download the current zip.
 
-**One command can do all of it.** A copy Terminal downloads itself never gets the download flag,
-and `~/canvas` is outside the folders macOS guards, so this needs no approval, no unzip step and
-no drag — it fetches the current `main`, unpacks it and runs `setup.sh`, which runs `setup.mjs`:
-
-```bash
-mkdir -p ~/canvas && curl -fsSL https://codeload.github.com/ninjasam111411/New-Ui/zip/refs/heads/main -o ~/canvas/canvas.zip && unzip -q -o ~/canvas/canvas.zip -d ~/canvas && bash ~/canvas/New-Ui-main/setup.sh
-```
-
-Run it again any time to update and start: the same line overwrites the folder and reuses
-`node_modules`. Add flags at the end if you want them, e.g. `... setup.sh --port 3001`.
+**One command can do all of it.** The line in [README's Quick start](README.md#quick-start) fetches
+the current `main` into `~/canvas/New-Ui-main` and runs `setup.sh`, which runs `setup.mjs`. That
+copy never gets the download flag, and `~/canvas` is outside the folders macOS guards, so there is
+no approval, no unzip step and no drag. Stop a running server with Ctrl+C before re-running the
+line to update; flags go at its end (`... setup.sh --port 3001`), and `rm -rf ~/canvas` removes it.
 
 ### The three URLs
 

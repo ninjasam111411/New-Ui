@@ -16,64 +16,36 @@ implement MCP Apps render it inline; text-only clients get the summary.
 
 Runs on macOS, Linux and Windows. Needs Node 20 or newer.
 
-**Terminal (recommended).** In the folder you unpacked (type `cd`, a space, then drag the
+**One command (macOS and Linux).** Nothing to download, unzip or approve — Terminal fetches the
+current copy, then `setup.sh` installs, builds and starts the server. macOS's "Not Opened" dialog
+cannot appear: Terminal's own downloads carry no quarantine flag, and `~/canvas` is outside the
+folders macOS guards.
+
+```bash
+mkdir -p ~/canvas && curl -fsSL https://codeload.github.com/ninjasam111411/New-Ui/zip/refs/heads/main -o ~/canvas/canvas.zip && unzip -q -o ~/canvas/canvas.zip -d ~/canvas && bash ~/canvas/New-Ui-main/setup.sh
+```
+
+It installs to `~/canvas/New-Ui-main`. To update later, stop the server with Ctrl+C and run the
+same line again: it overwrites the files and reuses `node_modules`. Flags go at the end
+(`... setup.sh --port 3001`), and `rm -rf ~/canvas` removes the install.
+
+**Already unzipped, or prefer your own folder?** In that folder (type `cd`, a space, then drag the
 folder into Terminal):
 
 ```bash
 bash setup.sh
 ```
 
-It installs, builds, starts the server and prints the URL. No execute permission, no sudo, and
-it finds Node from Homebrew, nvm, Volta, asdf or fnm. If double-clicking did nothing for you,
-this is the fix.
+It finds Node from Homebrew, nvm, Volta, asdf or fnm, and needs no execute permission and no sudo.
+macOS blocked the double-click? This is the fix; [SETUP.md](SETUP.md) has the `xattr` and Privacy &
+Security routes, the zip commands and the double-click table.
 
-Still zipped? Use the file you actually downloaded:
+**Windows:** double-click `setup-windows.cmd`, or run `node setup.mjs` in the folder.
 
-```bash
-# canvas-mcp.zip
-cd ~/Downloads && unzip -o canvas-mcp.zip -d canvas-mcp && cd canvas-mcp && bash setup.sh
-
-# New-Ui-main.zip, from GitHub → Code → Download ZIP
-cd ~/Downloads && unzip -o New-Ui-main.zip && cd New-Ui-main && bash setup.sh
-```
-
-The folder you want contains `setup.sh` and `setup.mjs`. An older zip without `setup.sh`? Run
-`node setup.mjs` inside it, or download the current zip.
-
-**macOS says “setup-macos.command” Not Opened — Apple could not verify it?** That is Gatekeeper
-vetting double-clicks only; Terminal runs the same script without asking. Open Terminal, type
-`bash` and a space, drag `setup.sh` from the folder into the window (or type `cd`, a space, then
-drag the folder in and run `bash setup.sh`). If macOS asks whether Terminal may access Downloads,
-Desktop or Documents, choose **Allow**.
-
-`bash setup.sh` also clears the download flag from both scripts, so the next double-click works.
-**Move to Trash** only removes the launcher; the folder keeps working. [SETUP.md](SETUP.md) has
-the `xattr` and Privacy & Security routes.
-
-**One command, nothing to unpack:** Terminal can fetch the current copy and run setup in one go.
-That download carries no quarantine flag, and `~/canvas` avoids the Downloads permission prompt.
-
-```bash
-mkdir -p ~/canvas && curl -fsSL https://codeload.github.com/ninjasam111411/New-Ui/zip/refs/heads/main -o ~/canvas/canvas.zip && unzip -q -o ~/canvas/canvas.zip -d ~/canvas && bash ~/canvas/New-Ui-main/setup.sh
-```
-
-Or double-click the file for your computer (macOS 15+ needs its download flag cleared first —
-`bash setup.sh` above does that):
-
-| Your computer | Double-click | Or type |
-| --- | --- | --- |
-| macOS | `setup-macos.command` | `bash setup.sh` |
-| Windows | `setup-windows.cmd` | `node setup.mjs` |
-| Any terminal | — | `node setup.mjs` |
-
-One file does the work — `setup.mjs` — with two install paths inside it: macOS/Linux runs
-`npm`, Windows runs `npm.cmd` through `cmd.exe`. `node setup.mjs` asks which one to use when it
-has a terminal; `setup.sh` pins macOS/Linux and `setup-windows.cmd` pins Windows. Both end with
-the server running on <http://localhost:3000> unless you move the port with `--port` or pass
-`--no-dev`.
-
-Flags: `--macos` / `--windows` force a path, `--port 3001` moves the port, `--skip-install`
-reuses `node_modules`, `--no-dev` installs and builds without starting. Full walkthrough in [SETUP.md](SETUP.md).
+Install and serve are one file, `setup.mjs`, with `npm` on macOS/Linux and `npm.cmd` on Windows;
+`setup.sh` and `setup-windows.cmd` only pin the path. The server starts on
+<http://localhost:3000> unless you pass `--port` or `--no-dev`. Flags: `--macos` / `--windows`,
+`--port 3001`, `--skip-install`, `--no-dev`; full walkthrough in [SETUP.md](SETUP.md).
 
 ## Connect
 
