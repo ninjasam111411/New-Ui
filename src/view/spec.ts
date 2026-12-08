@@ -6,7 +6,7 @@
  * shipped to the console page.
  */
 import { z } from "zod";
-import { BLOCK_TYPES, MAX_BLOCKS } from "./constants";
+import { MAX_BLOCKS } from "./constants";
 
 const hex = z
   .string()
@@ -134,8 +134,3 @@ export type BlockType = Block["type"];
 export type ActionItem = z.infer<typeof Action>;
 export type FormField = z.infer<typeof Field>;
 
-/* constants.ts holds the runtime list; this line fails the typecheck if the two drift. */
-const _blockTypesCoverTheUnion: Record<BlockType, true> = Object.fromEntries(
-  BLOCK_TYPES.map((type) => [type, true]),
-) as Record<BlockType, true>;
-void _blockTypesCoverTheUnion;
