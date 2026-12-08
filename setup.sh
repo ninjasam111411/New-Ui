@@ -18,8 +18,6 @@ case "$0" in
   *) cd . || exit 1 ;;
 esac
 
-say() { printf '%s\n' "$*"; }
-
 # Finder and some launchers start with a bare PATH, so look where Node usually is.
 find_node() {
   command -v node >/dev/null 2>&1 && return 0
@@ -56,12 +54,12 @@ if ! find_node; then
   exit 1
 fi
 
-node_version="$(node -v 2>/dev/null || echo unknown)"
-node_major="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
+node_version="$(node -p 'process.versions.node' 2>/dev/null || echo unknown)"
+node_major="${node_version%%.*}"
 if [ "${node_major:-0}" -lt 20 ] 2>/dev/null; then
   printf '%s\n' \
     "" \
-    "  ✗ Node $node_version is too old. Canvas needs Node 20 or newer." \
+    "  ✗ Node v$node_version is too old. Canvas needs Node 20 or newer." \
     "" \
     "    Homebrew        brew install node" \
     "    nvm             nvm install 20 && nvm use 20" \
@@ -72,9 +70,18 @@ if [ "${node_major:-0}" -lt 20 ] 2>/dev/null; then
   exit 1
 fi
 
-say "✓ Canvas in $(pwd)"
-say "✓ node $node_version at $(command -v node)"
-say ""
+printf '%s\n' "✓ Canvas in $(pwd)" "✓ node v$node_version at $(command -v node)" ""
+
+if [ ! -f setup.mjs ]; then
+  printf '%s\n' \
+    "" \
+    "  ✗ setup.mjs is not next to setup.sh." \
+    "" \
+    "  Unzip the whole Canvas folder (the one containing setup.sh and setup.mjs)," \
+    "  cd into it, then run:   bash setup.sh" \
+    ""
+  exit 1
+fi
 
 # --macos pins the Unix install path. setup.mjs still handles the build, the
 # port, and starting the server.

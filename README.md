@@ -35,9 +35,10 @@ Or double-click the file for your computer:
 | Any terminal | — | `node setup.mjs` |
 
 One file does the work — `setup.mjs` — with two install paths inside it: macOS/Linux runs
-`npm`, Windows runs `npm.cmd` through `cmd.exe`. On a terminal it asks which one to use; it
-detects the platform otherwise. Both end with the server running on <http://localhost:3000> unless you move the port with
-`--port` or pass `--no-dev`.
+`npm`, Windows runs `npm.cmd` through `cmd.exe`. `node setup.mjs` asks which one to use when it
+has a terminal; `setup.sh` pins macOS/Linux and `setup-windows.cmd` pins Windows. Both end with
+the server running on <http://localhost:3000> unless you move the port with `--port` or pass
+`--no-dev`.
 
 Flags: `--macos` / `--windows` force a path, `--port 3001` moves the port, `--skip-install`
 reuses `node_modules`, `--no-dev` installs and builds without starting. Full walkthrough in [SETUP.md](SETUP.md).

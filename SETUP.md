@@ -26,11 +26,18 @@ cd ~/Downloads/canvas-mcp     # or: type cd and a space, then drag the folder in
 bash setup.sh
 ```
 
-Still zipped, in Downloads? One line does all of it (use the file name you actually downloaded):
+Still zipped? Use the name of the file you downloaded:
 
 ```bash
+# canvas-mcp.zip, the download from this project
 cd ~/Downloads && unzip -o canvas-mcp.zip -d canvas-mcp && cd canvas-mcp && bash setup.sh
+
+# New-Ui-main.zip, from GitHub → Code → Download ZIP
+cd ~/Downloads && unzip -o New-Ui-main.zip && cd New-Ui-main && bash setup.sh
 ```
+
+The folder you want is the one that contains `setup.sh` and `setup.mjs`. If you downloaded an
+older zip before `setup.sh` existed, run `node setup.mjs` in that folder or grab the current zip.
 
 `bash setup.sh` needs no execute permission, no sudo and no tooling beyond Node, and it finds
 Node from Homebrew, nvm, Volta, asdf or fnm. If double-clicking did nothing, this is the fix.
