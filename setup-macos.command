@@ -1,7 +1,10 @@
 #!/bin/bash
 # Canvas — macOS (and Linux) installer. Double-click on macOS, or run ./setup-macos.command
 # Thin wrapper: setup.sh finds Node, setup.mjs does the work; Windows runs setup.mjs too.
-cd "$(dirname "$0")" || exit 1
+case "$0" in
+  */*) cd "${0%/*}" || exit 1 ;;
+  *) cd . || exit 1 ;;
+esac
 
 bash setup.sh "$@"
 code=$?

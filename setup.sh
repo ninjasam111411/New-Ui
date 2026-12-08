@@ -55,17 +55,13 @@ if ! find_node; then
 fi
 
 node_version="$(node -p 'process.versions.node' 2>/dev/null || echo unknown)"
-node_major="${node_version%%.*}"
-if [ "${node_major:-0}" -lt 20 ] 2>/dev/null; then
+if [ "$node_version" = "unknown" ]; then
   printf '%s\n' \
     "" \
-    "  ✗ Node v$node_version is too old. Canvas needs Node 20 or newer." \
+    "  ✗ Node is installed at $(command -v node) but will not run." \
     "" \
-    "    Homebrew        brew install node" \
-    "    nvm             nvm install 20 && nvm use 20" \
-    "    Installer       https://nodejs.org" \
-    "" \
-    "  Found at: $(command -v node)" \
+    "  Reinstall Node 20 or newer:   brew install node" \
+    "  or download it from https://nodejs.org" \
     ""
   exit 1
 fi

@@ -26,6 +26,19 @@ It installs, builds, starts the server and prints the URL. No execute permission
 it finds Node from Homebrew, nvm, Volta, asdf or fnm. If double-clicking did nothing for you,
 this is the fix.
 
+Still zipped? Use the file you actually downloaded:
+
+```bash
+# canvas-mcp.zip
+cd ~/Downloads && unzip -o canvas-mcp.zip -d canvas-mcp && cd canvas-mcp && bash setup.sh
+
+# New-Ui-main.zip, from GitHub → Code → Download ZIP
+cd ~/Downloads && unzip -o New-Ui-main.zip && cd New-Ui-main && bash setup.sh
+```
+
+The folder you want contains `setup.sh` and `setup.mjs`. An older zip without `setup.sh`? Run
+`node setup.mjs` inside it, or download the current zip.
+
 Or double-click the file for your computer:
 
 | Your computer | Double-click | Or type |

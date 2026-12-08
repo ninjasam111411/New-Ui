@@ -58,8 +58,9 @@ second command.
 - **Windows** — runs `npm.cmd install` through `cmd.exe` (Node 20.12+ refuses to spawn `.cmd`
   files directly), builds, then starts the same `scripts/dev.mjs` with `npm.cmd`.
 
-In a terminal it lists both and asks which to use; press Enter for the detected one. Without a
-terminal (CI, a scheduled run)? It detects the platform and continues. Force one with
+`node setup.mjs` lists both paths and asks which to use when it has a terminal; press Enter for
+the detected one. Without a terminal (CI, a scheduled run) it detects the platform. `setup.sh`
+pins macOS/Linux and `setup-windows.cmd` pins Windows, so neither asks. Force one with
 `node setup.mjs --windows` or `--macos`; add `--no-dev` to install and build without starting,
 `--skip-install` to reuse an existing `node_modules`, or `--port 3001` to move the port.
 
