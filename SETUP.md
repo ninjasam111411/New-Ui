@@ -122,14 +122,16 @@ folder keep working. `bash setup.sh` clears the download flag from both `setup.s
 either, and `node setup.mjs` does the same thing. A zip from before this change has neither file:
 run `node setup.mjs` in that folder, or download the current zip.
 
-A copy Terminal downloads itself never gets the download flag, so it needs no unzip step and no
-approval — this fetches the current `main`, unpacks it and starts setup:
+**One command can do all of it.** A copy Terminal downloads itself never gets the download flag,
+and `~/canvas` is outside the folders macOS guards, so this needs no approval, no unzip step and
+no drag — it fetches the current `main`, unpacks it and runs `setup.sh`, which runs `setup.mjs`:
 
 ```bash
-cd ~/Downloads
-curl -fsSL -o canvas.zip https://codeload.github.com/ninjasam111411/New-Ui/zip/refs/heads/main
-unzip -q canvas.zip && cd New-Ui-main && bash setup.sh
+mkdir -p ~/canvas && curl -fsSL https://codeload.github.com/ninjasam111411/New-Ui/zip/refs/heads/main -o ~/canvas/canvas.zip && unzip -q -o ~/canvas/canvas.zip -d ~/canvas && bash ~/canvas/New-Ui-main/setup.sh
 ```
+
+Run it again any time to update and start: the same line overwrites the folder and reuses
+`node_modules`. Add flags at the end if you want them, e.g. `... setup.sh --port 3001`.
 
 ### The three URLs
 

@@ -48,7 +48,14 @@ Desktop or Documents, choose **Allow**.
 
 `bash setup.sh` also clears the download flag from both scripts, so the next double-click works.
 **Move to Trash** only removes the launcher; the folder keeps working. [SETUP.md](SETUP.md) has
-the `xattr`, Privacy & Security and no-download routes.
+the `xattr` and Privacy & Security routes.
+
+**One command, nothing to unpack:** Terminal can fetch the current copy and run setup in one go.
+That download carries no quarantine flag, and `~/canvas` avoids the Downloads permission prompt.
+
+```bash
+mkdir -p ~/canvas && curl -fsSL https://codeload.github.com/ninjasam111411/New-Ui/zip/refs/heads/main -o ~/canvas/canvas.zip && unzip -q -o ~/canvas/canvas.zip -d ~/canvas && bash ~/canvas/New-Ui-main/setup.sh
+```
 
 Or double-click the file for your computer (macOS 15+ needs its download flag cleared first —
 `bash setup.sh` above does that):
