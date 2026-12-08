@@ -93,8 +93,10 @@ If you see that, the MCP server is working. The UI is the `ui://canvas/view.html
 ### macOS notes
 
 - Double-click `setup-macos.command`. If macOS refuses ("cannot be opened"), right-click it →
-  **Open** → **Open** once, or run `chmod +x setup-macos.command` first.
-- `node setup.mjs` in Terminal does the same thing.
+  **Open** → **Open** once, or run `chmod +x setup-macos.command` first. If it still refuses,
+  clear the download flag: `xattr -d com.apple.quarantine setup-macos.command`.
+- `bash setup.sh` in Terminal works regardless of permissions or Gatekeeper, and `node setup.mjs`
+  does the same thing.
 
 ### The three URLs
 
@@ -286,6 +288,7 @@ connector at **No sign-in** and add an `Authorization: Bearer <token>` request h
 | `npm run dev` port busy | Something else owns 3000 | `node setup.mjs --port 3001`, or stop the other process |
 | Windows: `spawn npm ENOENT` | `npm.cmd` run without a shell | Use `setup-windows.cmd` or `node setup.mjs --windows` |
 | macOS: double-click does nothing, or a flash and close | Gatekeeper, no execute permission, or Node missing from Finder's PATH | Run `bash setup.sh` in Terminal; it prints the real error and stays open |
+| macOS: "cannot be opened" after downloading | Quarantine flag | `xattr -d com.apple.quarantine setup-macos.command`, or run `bash setup.sh` |
 | macOS: ".command" will not open | No execute permission or Gatekeeper quarantine | `chmod +x setup-macos.command`, or right-click → Open |
 | Build fails on `tsc` | Stale generated file | `npm run build` again; it regenerates `src/generated/` |
 

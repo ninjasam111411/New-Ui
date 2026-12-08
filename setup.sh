@@ -21,7 +21,16 @@ esac
 # Finder and some launchers start with a bare PATH, so look where Node usually is.
 find_node() {
   command -v node >/dev/null 2>&1 && return 0
-  PATH="/opt/homebrew/bin:/usr/local/bin:${HOME:-}/.volta/bin:${HOME:-}/.asdf/shims:${HOME:-}/.local/share/fnm/aliases/default/bin:$PATH"
+  PATH="/opt/homebrew/bin:/usr/local/bin:${HOME:-}/.local/share/mise/shims:${HOME:-}/.nodenv/shims:${HOME:-}/.volta/bin:${HOME:-}/.asdf/shims:$PATH"
+  for dir in /opt/homebrew/opt/node/bin /opt/homebrew/opt/node@20/bin /opt/homebrew/opt/node@22/bin \
+             /usr/local/opt/node/bin /usr/local/opt/node@20/bin /usr/local/opt/node@22/bin; do
+    [ -d "$dir" ] && PATH="$dir:$PATH"
+  done
+  for dir in "${HOME:-}/Library/Application Support/fnm/node-versions/"*/installation/bin \
+             "${HOME:-}/.local/share/fnm/node-versions/"*/installation/bin \
+             "${HOME:-}/.nvm/versions/node/"*/bin; do
+    [ -d "$dir" ] && PATH="$dir:$PATH"
+  done
   export PATH
   command -v node >/dev/null 2>&1 && return 0
   for nvm_sh in "${HOME:-}/.nvm/nvm.sh" "/opt/homebrew/opt/nvm/nvm.sh" "/usr/local/opt/nvm/nvm.sh"; do
@@ -65,8 +74,6 @@ if [ "$node_version" = "unknown" ]; then
     ""
   exit 1
 fi
-
-printf '%s\n' "✓ Canvas in $(pwd)" "✓ node v$node_version at $(command -v node)" ""
 
 if [ ! -f setup.mjs ]; then
   printf '%s\n' \

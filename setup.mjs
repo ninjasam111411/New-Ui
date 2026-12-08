@@ -34,9 +34,10 @@ const green = paint("32");
 const red = paint("31");
 const cyan = paint("36");
 
-const portIndex = argv.indexOf("--port");
-if (portIndex !== -1) {
-  const value = Number(argv[portIndex + 1]);
+const portArg = argv.find((arg) => arg === "--port" || arg.startsWith("--port="));
+if (portArg !== undefined) {
+  const raw = portArg.includes("=") ? portArg.slice(portArg.indexOf("=") + 1) : argv[argv.indexOf("--port") + 1];
+  const value = Number(raw);
   if (!Number.isInteger(value) || value < 1 || value > 65535) {
     console.error("✗ --port needs a whole number between 1 and 65535.");
     process.exit(1);
@@ -244,6 +245,10 @@ const stop = () => stopChild(child);
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
 child.on("exit", (code) => {
+  if (code && code !== 130) {
+    console.error(`\n  The server stopped with code ${code}.`);
+    console.error(`  If port ${PORT} is busy:   node setup.mjs --port ${PORT + 1}`);
+  }
   process.exit(code ?? 0);
 });
 child.on("error", (error) => {

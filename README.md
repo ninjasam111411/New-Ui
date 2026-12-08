@@ -16,7 +16,8 @@ implement MCP Apps render it inline; text-only clients get the summary.
 
 Runs on macOS, Linux and Windows. Needs Node 20 or newer.
 
-**Terminal (recommended).** In the folder you unpacked:
+**Terminal (recommended).** In the folder you unpacked (type `cd`, a space, then drag the
+folder into Terminal):
 
 ```bash
 bash setup.sh
@@ -37,7 +38,8 @@ cd ~/Downloads && unzip -o New-Ui-main.zip && cd New-Ui-main && bash setup.sh
 ```
 
 The folder you want contains `setup.sh` and `setup.mjs`. An older zip without `setup.sh`? Run
-`node setup.mjs` inside it, or download the current zip.
+`node setup.mjs` inside it, or download the current zip. If macOS blocks the double-click,
+`xattr -d com.apple.quarantine setup-macos.command` clears it — or just use `bash setup.sh`.
 
 Or double-click the file for your computer:
 
