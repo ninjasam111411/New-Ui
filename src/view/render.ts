@@ -5,16 +5,12 @@
  */
 import type { ActionItem, Block, FormField, View } from "./spec";
 
-const KNOWN_BLOCKS = new Set([
-  "heading",
-  "text",
-  "stats",
-  "card",
-  "table",
-  "chart",
-  "actions",
-  "form",
-]);
+/*
+ * No runtime import from `spec.ts`: pulling the zod schema into this file would
+ * drag ~450 kB of validator into the widget and console bundles. The switch in
+ * `renderBlock` is exhaustive over `Block["type"]`, so a new block type is a
+ * compile error here, and junk from the wire falls through to `undefined`.
+ */
 
 export type RenderHandlers = {
   onAction?: (item: ActionItem) => void | Promise<void>;
@@ -71,7 +67,7 @@ export function renderEmpty(root: HTMLElement, message = "Waiting for a view fro
   root.append(wrap);
 }
 
-function renderBlock(block: Block, handlers: RenderHandlers): HTMLElement {
+function renderBlock(block: Block, handlers: RenderHandlers): HTMLElement | undefined {
   switch (block.type) {
     case "heading": {
       const wrap = el("div", "cv-block cv-heading");
@@ -293,7 +289,7 @@ function renderBlock(block: Block, handlers: RenderHandlers): HTMLElement {
       return wrap;
     }
     default:
-      return el("div", "cv-block");
+      return undefined;
   }
 }
 
@@ -316,8 +312,8 @@ export function renderView(root: HTMLElement, value: unknown, handlers: RenderHa
   const blocks = el("div", "cv-blocks");
   for (const block of view.blocks) {
     if (!isRecord(block) || typeof block.type !== "string") continue;
-    if (!KNOWN_BLOCKS.has(block.type)) continue;
-    blocks.append(renderBlock(block, handlers));
+    const node = renderBlock(block, handlers);
+    if (node) blocks.append(node);
   }
   sheet.append(blocks);
 

@@ -5,7 +5,7 @@
  *   node setup.mjs            install dependencies, build, print next steps
  *   node setup.mjs --help
  *
- * Flags: --skip-install  --port <n>  --help
+ * Flags: --skip-install  --help
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";

@@ -14,6 +14,8 @@ implement MCP Apps render it inline; text-only clients get the summary.
 
 ## Quick start
 
+Node 20 or newer. From the folder you unpacked:
+
 ```bash
 npm run setup
 npm run dev

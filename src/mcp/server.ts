@@ -27,7 +27,7 @@ small dashboard, a set of numbers, a form, or anything with a next action. The v
 inline for the user, and its buttons and forms send messages back to you.
 
 Rules of thumb:
-- Call render_ui once per answer with a complete view; keep it under ${MAX_BLOCKS} blocks.
+- Call render_ui once per answer with a complete view; ${MAX_BLOCKS} blocks at most.
 - Prefer a stats block first, then a table or chart, then actions.
 - Put real values in strings — preformat numbers and currency yourself.
 - Put any next step in an actions block, and put the sentence you want the user to send in its "prompt".

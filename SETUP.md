@@ -88,13 +88,14 @@ Claude reads `_meta.ui.resourceUri` from the tool, fetches the resource and rend
 
 This repo ships `.vscode/mcp.json` pointing at localhost. Open the folder, then run
 **MCP: List Servers** from the Command Palette and start `canvas`. Copilot chat can then call the
-tools, and VS Code renders MCP Apps.
+tools; VS Code builds with MCP Apps support render the widget inline, older ones show the summary.
 
 ### ChatGPT
 
 Settings → **Apps & Connectors** → developer mode → create an app with the endpoint URL. ChatGPT
-implements the same MCP Apps resource, so the widget is reused as-is. Custom apps depend on your
-plan; if yours does not offer them, the tools still work and return the text summary.
+accepts MCP servers as custom apps. Where the build renders MCP Apps, the same widget is reused
+as-is; where it does not, the tools still work and return the text summary. Custom apps depend on
+your plan.
 
 ### MCP Inspector (raw protocol, no AI)
 
@@ -155,7 +156,7 @@ src/
   view/canvas.css       The design of the UI itself
   widget/template.html  The iframe shell (styles and script get inlined)
   widget/main.ts        View behaviour: handlers, actions, forms, status line
-  widget/bridge.ts      View-side MCP Apps bridge: the six messages the UI needs
+  widget/bridge.ts      View-side MCP Apps bridge: the messages the UI needs
   console/main.ts       Console page behaviour
   console/console.css   Console page styles
 scripts/build.mjs       Bundles the widget into the Worker and the console into public/
@@ -163,8 +164,9 @@ public/                 Static assets served at /
 setup.mjs               The setup script
 ```
 
-`npm run build` does four things: bundles the widget, inlines it into its HTML shell, emits
-`src/generated/widget-html.ts`, and bundles the Worker to `dist/worker.js`.
+`npm run build` does five things: bundles the widget, inlines it into its HTML shell, emits
+`src/generated/widget-html.ts`, bundles the console into `public/`, and bundles the Worker to
+`dist/worker.js`.
 
 ---
 
@@ -175,8 +177,9 @@ to see it in the console and in the widget.
 
 **Change the vocabulary.** Add a block in four files:
 
-1. `src/view/spec.ts` — the zod object, then add it to `BlockSchema` and `BLOCK_TYPES`.
-2. `src/view/render.ts` — one `case` in `renderBlock`, plus its name in `KNOWN_BLOCKS`.
+1. `src/view/spec.ts` — the zod object, then add it to `BlockSchema`. The type list and the
+   renderer's known-block guard are derived from it.
+2. `src/view/render.ts` — one `case` in `renderBlock`.
 3. `src/view/canvas.css` — its styles.
 4. `src/view/samples.ts` — a line in `BLOCK_CHEATSHEET` so the model knows it exists.
 
@@ -239,8 +242,8 @@ npx wrangler tail
 - Transport: **Streamable HTTP**, stateless, `enableJsonResponse` so responses are plain JSON.
 - UI resource: `ui://canvas/view.html`, MIME `text/html;profile=mcp-app`, ~23 kB of self-contained
   HTML with no external requests, so the sandbox needs no CSP allowlist. The View talks to the host
-  through `src/widget/bridge.ts`, a small implementation of the six messages it needs, rather than a
-  400 kB client bundle.
+  through `src/widget/bridge.ts`, a small implementation of the messages the view needs, rather than
+  a 400 kB client bundle.
 - Tool link: `_meta.ui.resourceUri` on `render_ui`, mirrored to the deprecated `_meta["ui/resourceUri"]`
   by `registerAppTool` for older hosts.
 - `canvas_event` sets `_meta.ui.visibility: ["app"]`, so the model does not see it as a tool.

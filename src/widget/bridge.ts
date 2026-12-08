@@ -1,13 +1,14 @@
 /**
  * View-side bridge for the MCP Apps protocol.
  *
- * The protocol is six messages wide: `ui/initialize`, `ui/notifications/
- * initialized`, `ui/notifications/tool-input`, `ui/notifications/tool-result`,
- * `ui/notifications/host-context-changed`, `ui/notifications/size-changed`,
- * plus `tools/call`, `ui/message` and `ui/request-display-mode` requests.
+ * The view needs a small slice of it: `ui/initialize`, `tools/call`, `ui/message`
+ * and `ui/request-display-mode` as requests; `initialized` and `size-changed`
+ * as notifications out; tool input, result and cancellation, host context and
+ * host log as notifications in; and `ping` and `ui/resource-teardown` as host
+ * requests.
  *
- * Implementing those directly keeps the shipped resource around 25 kB instead
- * of pulling the full SDK client into the iframe.
+ * Implementing those directly keeps the shipped resource about 23 kB instead of
+ * pulling the full SDK client into the iframe.
  */
 
 const PROTOCOL_VERSION = "2026-01-26";
