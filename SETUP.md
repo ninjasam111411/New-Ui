@@ -45,9 +45,9 @@ older zip before `setup.sh` existed, run `node setup.mjs` in that folder or grab
 `bash setup.sh` needs no execute permission, no sudo and no tooling beyond Node, and it finds
 Node from Homebrew, nvm, Volta, asdf or fnm. If double-clicking did nothing, this is the fix.
 
-Double-clicking is optional. On macOS 15 and later a freshly downloaded `.command` shows the
-**Not Opened** dialog until its download flag is cleared; `bash setup.sh` clears it (see
-[macOS notes](#macos-notes)).
+Double-clicking is optional. A freshly downloaded `.command` is refused until its download flag is
+cleared: macOS 15 and later say **Not Opened**, earlier versions say the developer cannot be
+verified. Either way `bash setup.sh` clears it (see [macOS notes](#macos-notes)).
 
 | Your computer | Double-click |
 | --- | --- |
@@ -172,10 +172,10 @@ easiest first:
 
 3. Click-only, macOS 15 and later: after the dialog has appeared, open **System Settings → Privacy
    & Security**, scroll to **Security**, click **Open Anyway**, then confirm with Touch ID or your
-   password. That button lives for about an hour after the blocked attempt, so go straight there;
-   if it is gone, open the launcher again to make a fresh one. Control-click → **Open** stopped
-   bypassing this in macOS 15 (Apple removed it in Sequoia; Sonoma and earlier still have it). Some
-   Macs do not list a script in that pane at all, so fall back to option 1 or 2 there.
+   password. That button lives for about an hour after the blocked attempt, so open Settings right
+   away; if it is gone, open the launcher again to make a fresh one. Control-click → **Open**
+   stopped bypassing this in macOS 15 (Apple removed it in Sequoia; Sonoma and earlier still have
+   it). Some Macs do not list a script in that pane at all, so fall back to option 1 or 2 there.
 
 Apple drops the dialog only for software signed and notarized with a paid Apple Developer account,
 which this project does not have, and the flag belongs to each download — so it is one step per
