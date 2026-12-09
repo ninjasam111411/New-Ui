@@ -209,6 +209,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy-ta
 
 /* ---------------------------------------------------------------- preview */
 
+const preview = must<HTMLElement>("#preview");
 const stage = must<HTMLElement>("#stage");
 const spec = must<HTMLTextAreaElement>("#spec");
 const specError = must<HTMLElement>("#spec-error");
@@ -222,7 +223,47 @@ const lightQuery = window.matchMedia("(prefers-color-scheme: light)");
 function applyTheme(): void {
   const resolved = mode === "auto" ? (lightQuery.matches ? "light" : "dark") : mode;
   stage.dataset.theme = resolved;
+  preview.dataset.theme = resolved;
 }
+
+/* ------------------------------------------------------------- demo chat */
+
+// The card's chat bar, shown under the preview. The real bar lives in the
+// widget; here it shows what the bar looks like and where the text goes.
+const demoInput = must<HTMLInputElement>("#demo-chat-input");
+const demoSend = must<HTMLButtonElement>("#demo-chat-send");
+const demoNote = must<HTMLElement>("#demo-chat-note");
+const demoDefault = demoNote.textContent ?? "";
+
+function syncDemo(): void {
+  demoSend.disabled = demoInput.value.trim().length === 0;
+}
+
+function sendDemo(): void {
+  const text = demoInput.value.trim();
+  if (!text) return;
+  demoInput.value = "";
+  syncDemo();
+  const short = text.length > 80 ? `${text.slice(0, 79)}…` : text;
+  demoNote.textContent = `“${short}” goes to the model as a user message. In Claude it lands in the message box: press Send there.`;
+  demoNote.dataset.state = "ok";
+}
+
+demoInput.addEventListener("input", () => {
+  demoNote.textContent = demoDefault;
+  delete demoNote.dataset.state;
+  syncDemo();
+});
+
+demoInput.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || event.isComposing) return;
+  event.preventDefault();
+  sendDemo();
+});
+
+demoSend.addEventListener("click", sendDemo);
+
+void syncDemo();
 
 function showError(message: string): void {
   specError.textContent = message;

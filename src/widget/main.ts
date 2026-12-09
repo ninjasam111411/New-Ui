@@ -20,7 +20,6 @@ const statusEl = need<HTMLElement>("status");
 const hostEl = need<HTMLElement>("host");
 const dot = need<HTMLElement>("dot");
 const expandBtn = need<HTMLButtonElement>("expand");
-const chat = need<HTMLFormElement>("chat");
 const chatInput = need<HTMLInputElement>("chat-input");
 const chatSend = need<HTMLButtonElement>("chat-send");
 const chatNote = need<HTMLElement>("chat-note");
@@ -49,9 +48,14 @@ function applyHostContext(context: HostContext | undefined): void {
 }
 
 function labelForHost(name: string | undefined): string {
-  const clean = (name ?? "").trim();
+  // "claude-desktop" and "Claude Desktop" both read as Claude.
+  const clean = (name ?? "").trim().split(/[\s-]+/)[0] ?? "";
   if (!clean) return "the model";
   return clean.charAt(0).toUpperCase() + clean.slice(1);
+}
+
+function shorten(text: string, max = 80): string {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
 function setNote(text: string, state: "ok" | "error" = "ok"): void {
@@ -71,38 +75,33 @@ async function sendChat(): Promise<void> {
   chatBusy = true;
   syncSend();
   setStatus("sending", "pending");
-  setNote("");
+  setNote(`Sending to ${hostLabel}…`);
   try {
     const result = await bridge.sendMessage(text);
     if (result.isError) throw new Error("The host rejected the message");
     // Keep anything the user typed while the host was busy.
     if (chatInput.value.trim() === text) chatInput.value = "";
     setStatus("sent to chat", "ok");
-    setNote(`Sent to ${hostLabel} — press Send in the message box to deliver it.`);
+    setNote(`Sent to ${hostLabel}: “${shorten(text)}” — press Send in the message box.`);
   } catch {
     // The text stays in the box so it is not lost.
     if (chatInput.value.trim() === text) chatInput.select();
     setStatus("not sent", "error");
-    setNote("The host did not take the message. Copy your text into the chat message box.", "error");
+    setNote("Could not send. Copy your text into the chat message box.", "error");
   } finally {
     chatBusy = false;
     syncSend();
   }
 }
 
-// Not the form's submit event: a host may sandbox the frame without allow-forms,
-// so a click listener and Enter are what actually work there.
+// A click and Enter, not a form submit: a host may sandbox the frame without
+// allow-forms, and then a native submit never fires.
 chatSend.addEventListener("click", () => {
   void sendChat();
 });
 
 chatInput.addEventListener("keydown", (event) => {
   if (event.key !== "Enter" || event.isComposing) return;
-  event.preventDefault();
-  void sendChat();
-});
-
-chat.addEventListener("submit", (event) => {
   event.preventDefault();
   void sendChat();
 });

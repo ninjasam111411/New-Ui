@@ -33,7 +33,7 @@ back to you.
 Rules of thumb:
 - Call render_ui once per answer with a complete view; ${MAX_BLOCKS} blocks at most.
 - A message the user types in the card's chat bar is a normal user turn: answer it, and call
-  render_ui again when a fresh view helps.
+  render_ui again with the answer so the card shows the reply too.
 - Prefer a stats block first, then a table or chart, then actions.
 - Put real values in strings — preformat numbers and currency yourself.
 - Put any next step in an actions block, and put the sentence you want the user to send in its "prompt".

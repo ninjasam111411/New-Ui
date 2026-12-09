@@ -488,3 +488,105 @@
   font-size: 12.5px;
   color: var(--cv-muted);
 }
+
+/* Chat bar — the card's way to message the model. Shared with the console preview. */
+
+.cv-chat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 5px 5px 14px;
+  border: 1px solid #262a35;
+  border-radius: 999px;
+  background: #12141a;
+}
+
+.cv-chat:focus-within {
+  border-color: var(--cv-accent, #d7ff3e);
+  box-shadow: 0 0 0 3px rgba(215, 255, 62, 0.12);
+}
+
+.cv-chat-input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #efece5;
+  font: inherit;
+  font-size: 13px;
+}
+
+.cv-chat-input::placeholder {
+  color: #6f7583;
+}
+
+.cv-chat-input:focus {
+  outline: none;
+}
+
+.cv-chat-input:disabled {
+  color: #6f7583;
+}
+
+.cv-chat-send {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--cv-accent, #d7ff3e);
+  color: #15170f;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cv-chat-send:disabled {
+  background: #2a2f3a;
+  color: #6f7583;
+  cursor: default;
+}
+
+.cv-chat-note {
+  margin: 0 4px;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #8b919d;
+}
+
+.cv-chat-note[data-state="error"] {
+  color: #ff8f84;
+}
+
+[data-theme="light"] .cv-chat {
+  border-color: #e2ddd0;
+  background: #ffffff;
+}
+
+[data-theme="light"] .cv-chat:focus-within {
+  box-shadow: 0 0 0 3px rgba(127, 147, 0, 0.12);
+}
+
+[data-theme="light"] .cv-chat-input {
+  color: #17181a;
+}
+
+[data-theme="light"] .cv-chat-input::placeholder,
+[data-theme="light"] .cv-chat-input:disabled {
+  color: #9a9ea7;
+}
+
+[data-theme="light"] .cv-chat-send:disabled {
+  background: #f1eee6;
+  color: #b3b0a6;
+}
+
+[data-theme="light"] .cv-chat-note {
+  color: #7b7f88;
+}

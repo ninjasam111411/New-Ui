@@ -76,10 +76,28 @@
                 <button type="button" data-mode="light">Light</button>
               </div>
             </div>
-            <div class="stage" id="stage" data-theme="dark"></div>
+            <div class="preview" id="preview" data-theme="dark">
+              <div class="stage" id="stage" data-theme="dark"></div>
+              <div class="cv-chat">
+                <input
+                  class="cv-chat-input"
+                  id="demo-chat-input"
+                  type="text"
+                  maxlength="2000"
+                  placeholder="Message the model…"
+                  autocomplete="off"
+                  enterkeyhint="send"
+                  aria-label="Message the model"
+                />
+                <button class="cv-chat-send" id="demo-chat-send" type="button" aria-label="Send message" disabled>↑</button>
+              </div>
+              <p class="cv-chat-note" id="demo-chat-note">
+                This bar sits under the card in Claude. Text you send here is a preview.
+              </p>
+            </div>
             <p class="panel-note">
               The exact renderer the widget ships, drawn from the JSON on the right. Inside a host, the
-              card also ends with a chat bar: a message typed there reaches the model as a user message.
+              card also follows the host's light or dark theme.
             </p>
           </div>
 
