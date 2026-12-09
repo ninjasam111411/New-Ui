@@ -111,7 +111,7 @@ updates now and on every start afterwards. `a` writes `.canvas-config.json` in t
 | --- | --- |
 | `node setup.mjs --check` | print the version and whether a newer one exists |
 | `node setup.mjs --update` | update and rebuild, then stop |
-| `node setup.mjs --auto-update on` / `off` | update on every start, or ask first |
+| `node setup.mjs --auto-update on` / `off` | update on every start and every 5 minutes, or ask first |
 | `node setup.mjs --version` | print just the version |
 | `node setup.mjs --no-update-check` | skip the check for this run |
 
@@ -121,6 +121,13 @@ any of those you edited is copied into `.canvas-backups/<version>-<time>/` first
 look in a release and your version survives; `npm install` runs only when the dependencies changed.
 Then the build runs and setup restarts itself, so the version that starts is the new one. Nothing
 lands in Downloads, so there is no download flag and no Gatekeeper dialog.
+
+While the server runs it keeps checking: every 5 minutes it asks for the newest commit on the
+tracked branch, and a different one replaces the files, rebuilds and restarts the server in place.
+That covers a fix that keeps the same version number. A git checkout is left alone (`git pull`
+there), and `node setup.mjs --auto-update off` stops the automatic install — the startup check
+still reports a new version and asks. In one run,
+`CANVAS_WATCH=0` skips it and `CANVAS_WATCH_INTERVAL_MS` changes the wait between checks.
 
 The console page shows the same version under **System software**, with a **Check again** button.
 That page can report an update but not install one: a browser cannot rebuild the server, so the
@@ -280,6 +287,9 @@ npm run deploy         # build, then wrangler deploy
 
 Wrangler prints the public URL, for example `https://canvas-mcp.<your-subdomain>.workers.dev`.
 Your MCP endpoint is that URL plus `/mcp`. Put it in the connector dialog.
+
+A deploy publishes the build as it is at that moment. The installed copy updates itself; the
+Worker does not. After an update, run `npm run deploy` again to publish the new version.
 
 ### Freebuff Sites
 

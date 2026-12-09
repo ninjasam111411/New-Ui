@@ -77,6 +77,12 @@ When a newer release exists it adds one line and one question, one keypress each
 - **n** starts the server on the version you have; the question returns next time.
 - **a** updates now and on every start after it, without asking again.
 
+While the server runs it also checks the branch every 5 minutes and compares the newest commit,
+so a fix that keeps the same version number still arrives. A change updates the files in place,
+rebuilds and restarts the server by itself — no zip, no second install. A git checkout is left
+alone (`git pull` there), and `node setup.mjs --auto-update off` stops the automatic install — the
+startup check still reports a new version and asks.
+
 An update happens inside the folder you already installed: it replaces the files a release ships,
 keeps `node_modules` and files you added, copies any shipped file you edited into
 `.canvas-backups/` before replacing it, reinstalls only when the dependencies changed, and
@@ -86,7 +92,7 @@ rebuilds. The console, the endpoint and the port stay the same.
 | --- | --- |
 | `node setup.mjs --check` | print the version and whether a newer one exists |
 | `node setup.mjs --update` | update and rebuild, then stop (start it as usual) |
-| `node setup.mjs --auto-update on` / `off` | update on every start, or ask first |
+| `node setup.mjs --auto-update on` / `off` | update on every start and every 5 minutes, or ask first |
 | `node setup.mjs --version` | print just the version |
 | `node setup.mjs --no-update-check` | skip the check for this run |
 
@@ -100,13 +106,22 @@ before the server starts, so answering it there is safe.
 
 ## Connect
 
+To see the card, connect a host that renders MCP Apps:
+
+- **Claude web and Claude desktop** fetch the server from the public internet, so `localhost` fails
+  there. [Deploy](#deploy) first, then add a custom connector with the deployed `/mcp` URL and
+  **No sign-in**.
+- **VS Code** picks up `.vscode/mcp.json` and uses localhost directly; a current build renders the
+  card, older ones show the summary.
+- **ChatGPT** takes the deployed server as a custom app (Settings → Apps & Connectors, developer
+  mode); custom apps depend on your plan.
+
+**Claude Code** connects to localhost but is text only: it calls the tools and prints the summary,
+not the card.
+
 ```bash
 claude mcp add --transport http canvas http://localhost:3000/mcp
 ```
-
-For Claude web, Claude desktop and ChatGPT, deploy first — those clients fetch the server over the
-public internet — then add a custom connector with the deployed `/mcp` URL and **No sign-in**.
-VS Code picks up `.vscode/mcp.json`.
 
 ## The view spec
 
@@ -150,7 +165,8 @@ npx wrangler login
 npm run deploy
 ```
 
-`deploy.json` is the Freebuff Sites manifest for the same build.
+`deploy.json` is the Freebuff Sites manifest for the same build. A deploy is a copy made at that
+moment: after an update, run `npm run deploy` again to publish the new version.
 
 ## Built on
 

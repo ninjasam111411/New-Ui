@@ -11,7 +11,7 @@
  * left alone.
  */
 import { spawnSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
@@ -124,7 +124,12 @@ export async function readConfig(root) {
 
 export async function writeConfig(root, patch) {
   const next = { ...(await readConfig(root)), ...patch };
-  await writeFile(resolve(root, CONFIG_FILE), `${JSON.stringify(next, null, 2)}\n`, "utf8");
+  const target = resolve(root, CONFIG_FILE);
+  // Write beside the file, then rename: a crash mid-write must not leave a
+  // half-written config, which would silently reset every setting in it.
+  const temporary = `${target}.${process.pid}.tmp`;
+  await writeFile(temporary, `${JSON.stringify(next, null, 2)}\n`, "utf8");
+  await rename(temporary, target);
   return next;
 }
 
@@ -133,6 +138,50 @@ export async function writeConfig(root, patch) {
  * (or behind a proxy that eats the request) just gets `error` back and Canvas
  * carries on with what is installed.
  */
+/**
+ * The newest commit on the tracked branch.
+ *
+ * `checkForUpdate` compares versions, so a fix that keeps the number the same
+ * never arrives. This compares the commit instead, which is the only signal
+ * that covers every push. Never throws: offline is just `error` back.
+ */
+export async function checkForChanges(root, options = {}) {
+  const manifest = options.manifest ?? (await readManifest(root));
+  const current = String(manifest.version ?? "0.0.0");
+  const repo = options.repo ?? repoFromManifest(manifest);
+  const branch = options.branch ?? process.env.CANVAS_BRANCH ?? DEFAULT_BRANCH;
+  const override = process.env.CANVAS_COMMIT_URL;
+  const url = override ?? `https://api.github.com/repos/${repo}/commits/${branch}`;
+
+  try {
+    const response = await fetch(fresh(url), {
+      cache: "no-store",
+      signal: AbortSignal.timeout(options.timeout ?? CHECK_TIMEOUT_MS),
+      headers: { accept: "application/vnd.github+json", "user-agent": `canvas/${current}` },
+    });
+    if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
+    const answer = JSON.parse(await response.text());
+    const sha = typeof answer?.sha === "string" ? answer.sha : "";
+    if (!sha) throw new Error("no commit in the answer");
+    return { current, sha, error: null };
+  } catch (error) {
+    return { current, sha: null, error: reason(error) };
+  }
+}
+
+/**
+ * Record the commit the files on disk came from — but only if the branch has
+ * not moved since that commit was read. A push in the middle of an update must
+ * not be marked as installed: the next check would skip it.
+ */
+export async function markInstalled(root, sha, options = {}) {
+  if (!sha) return false;
+  const now = await checkForChanges(root, options);
+  if (now.sha !== sha) return false;
+  await writeConfig(root, { installedCommit: sha, failedCommit: "" });
+  return true;
+}
+
 export async function checkForUpdate(root, options = {}) {
   const manifest = options.manifest ?? (await readManifest(root));
   const current = String(manifest.version ?? "0.0.0");

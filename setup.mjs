@@ -26,7 +26,9 @@ import { fileURLToPath } from "node:url";
 import { stopChild } from "./scripts/stop-child.mjs";
 import {
   applyUpdate,
+  checkForChanges,
   checkForUpdate,
+  markInstalled,
   CONFIG_FILE,
   readConfig,
   readManifest,
@@ -362,8 +364,24 @@ async function buildWithRollback() {
 
 /* ------------------------------------------------------- 3b. Updating */
 
+/**
+ * Record the commit a fresh install came from: the running server compares it
+ * with the branch every few minutes, so a fix that keeps the same version still
+ * arrives. Best effort — with no network the server applies the branch once,
+ * then records what it applied.
+ */
+async function rememberInstall() {
+  try {
+    const head = await checkForChanges(root, { manifest, timeout: 5000 });
+    if (head.sha) await markInstalled(root, head.sha, { manifest, timeout: 5000 });
+  } catch {
+    // No network, no record: the server does the same job on its first check.
+  }
+}
+
 async function updateNow(state) {
   try {
+    const head = await checkForChanges(root, { manifest, timeout: 5000 });
     const result = await applyUpdate(root, {
       latest: state.latest,
       zipUrl: state.zipUrl,
@@ -382,6 +400,13 @@ async function updateNow(state) {
           `  ${result.filesBackedUp} edited file${result.filesBackedUp === 1 ? "" : "s"} kept in ${result.backupDir}/ before replacing them`,
         ),
       );
+    }
+    try {
+      // Only if the branch did not move during the update, or the next check
+      // would take that commit for installed and skip it.
+      if (head.sha) await markInstalled(root, head.sha, { manifest, timeout: 5000 });
+    } catch {
+      // The next start records it.
     }
     return result;
   } catch (error) {
@@ -523,6 +548,10 @@ function heading(text) {
 
 /* -------------------------------------------------- 4. Install + build */
 
+// A missing node_modules means this is the zip being unpacked for the first
+// time: the files are the branch as it was downloaded.
+const firstInstall = !flag("--skip-install") && !existsSync(resolve(root, "node_modules"));
+
 if (!flag("--skip-install")) {
   heading(`Installing dependencies ${dim(`(${plan.name})`)}`);
   const ready =
@@ -536,6 +565,8 @@ heading("Building the widget, the Worker and the console");
 if (!(await buildWithRollback())) {
   fail("The build failed.", "Fix the error above, then run this again.");
 }
+
+if (firstInstall && !updatesOff) await rememberInstall();
 
 const seconds = Math.round((Date.now() - startedAt) / 1000);
 console.log(`\n${green("✓")} Installed and built in ${seconds}s with the ${bold(plan.name)} path.`);
