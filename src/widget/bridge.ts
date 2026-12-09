@@ -104,10 +104,12 @@ export class ViewBridge {
   }
 
   async sendMessage(text: string): Promise<{ isError?: boolean }> {
-    return (await this.request("ui/message", {
-      role: "user",
-      content: [{ type: "text", text }],
-    })) as { isError?: boolean };
+    // A host may ask the user's permission first, so allow a long wait.
+    return (await this.request(
+      "ui/message",
+      { role: "user", content: [{ type: "text", text }] },
+      120000,
+    )) as { isError?: boolean };
   }
 
   async requestDisplayMode(mode: "inline" | "fullscreen" | "pip"): Promise<{ mode?: string }> {

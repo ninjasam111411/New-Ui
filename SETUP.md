@@ -1,7 +1,8 @@
 # Set up Canvas
 
 Canvas is an MCP server that returns an interactive UI. The model calls `render_ui`, the host
-paints the view in the conversation, and buttons and forms send messages back to the model.
+paints the view in the conversation, and buttons, forms and the chat bar send messages back to the
+model.
 
 Everything below runs from the Canvas folder — the one you unpacked, or `~/canvas/New-Ui-main` if
 you used the one-line install in [README's Quick start](README.md#quick-start).

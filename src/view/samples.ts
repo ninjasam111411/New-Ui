@@ -172,6 +172,7 @@ Blocks (each is { type, ... })
   form     { id, title?, description?, submitLabel?, fields: [{ name, label, type?, placeholder?, options?, required?, value? }] }
 
 Behaviour
+  - Every card ends with a chat bar. Text the user types there arrives as a user message.
   - actions[].prompt sends that text to you as the next user message.
   - actions[] without prompt calls canvas_event and shows the server reply.
   - A submitted form is sent back to you as a user message with the values.

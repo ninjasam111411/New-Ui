@@ -264,11 +264,14 @@ function renderBlock(block: Block, handlers: RenderHandlers): HTMLElement | unde
       }
 
       const submit = el("button", "cv-button cv-button-primary", str(block.submitLabel, 40) || "Send");
-      submit.type = "submit";
+      // A host may sandbox the frame without allow-forms. A plain button plus
+      // explicit validation works there; a native submit would not fire.
+      submit.type = "button";
       wrap.append(submit);
 
-      wrap.addEventListener("submit", async (event) => {
-        event.preventDefault();
+      const submitForm = async (): Promise<void> => {
+        if (submit.disabled) return;
+        if (!wrap.reportValidity()) return;
         const formId = str(block.id, 40) || "form";
         const values: Record<string, string> = {};
         for (const { field, input } of inputs) {
@@ -292,6 +295,20 @@ function renderBlock(block: Block, handlers: RenderHandlers): HTMLElement | unde
             submit.textContent = original;
           }, 1400);
         }
+      };
+
+      submit.addEventListener("click", () => {
+        void submitForm();
+      });
+      wrap.addEventListener("submit", (event) => {
+        event.preventDefault();
+        void submitForm();
+      });
+      wrap.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" || event.isComposing) return;
+        if (event.target instanceof HTMLTextAreaElement) return;
+        event.preventDefault();
+        void submitForm();
       });
       return wrap;
     }

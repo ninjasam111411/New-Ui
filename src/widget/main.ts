@@ -20,8 +20,15 @@ const statusEl = need<HTMLElement>("status");
 const hostEl = need<HTMLElement>("host");
 const dot = need<HTMLElement>("dot");
 const expandBtn = need<HTMLButtonElement>("expand");
+const chat = need<HTMLFormElement>("chat");
+const chatInput = need<HTMLInputElement>("chat-input");
+const chatSend = need<HTMLButtonElement>("chat-send");
+const chatNote = need<HTMLElement>("chat-note");
 
 const bridge = new ViewBridge();
+
+let hostLabel = "the model";
+let chatBusy = false;
 
 let hostTheme: "light" | "dark" = "dark";
 let forcedMode: "light" | "dark" | undefined;
@@ -40,6 +47,70 @@ function applyHostContext(context: HostContext | undefined): void {
     context.displayMode !== "fullscreen";
   expandBtn.hidden = !canExpand;
 }
+
+function labelForHost(name: string | undefined): string {
+  const clean = (name ?? "").trim();
+  if (!clean) return "the model";
+  return clean.charAt(0).toUpperCase() + clean.slice(1);
+}
+
+function setNote(text: string, state: "ok" | "error" = "ok"): void {
+  chatNote.textContent = text;
+  chatNote.hidden = !text;
+  chatNote.dataset.state = state;
+}
+
+function syncSend(): void {
+  chatSend.disabled = chatBusy || chatInput.disabled || chatInput.value.trim().length === 0;
+}
+
+/** Send what the user typed to the model that this host connects to. */
+async function sendChat(): Promise<void> {
+  const text = chatInput.value.trim();
+  if (!text || chatBusy || chatInput.disabled) return;
+  chatBusy = true;
+  syncSend();
+  setStatus("sending", "pending");
+  setNote("");
+  try {
+    const result = await bridge.sendMessage(text);
+    if (result.isError) throw new Error("The host rejected the message");
+    // Keep anything the user typed while the host was busy.
+    if (chatInput.value.trim() === text) chatInput.value = "";
+    setStatus("sent to chat", "ok");
+    setNote(`Sent to ${hostLabel} — press Send in the message box to deliver it.`);
+  } catch {
+    // The text stays in the box so it is not lost.
+    if (chatInput.value.trim() === text) chatInput.select();
+    setStatus("not sent", "error");
+    setNote("The host did not take the message. Copy your text into the chat message box.", "error");
+  } finally {
+    chatBusy = false;
+    syncSend();
+  }
+}
+
+// Not the form's submit event: a host may sandbox the frame without allow-forms,
+// so a click listener and Enter are what actually work there.
+chatSend.addEventListener("click", () => {
+  void sendChat();
+});
+
+chatInput.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || event.isComposing) return;
+  event.preventDefault();
+  void sendChat();
+});
+
+chat.addEventListener("submit", (event) => {
+  event.preventDefault();
+  void sendChat();
+});
+
+chatInput.addEventListener("input", () => {
+  setNote("");
+  syncSend();
+});
 
 function firstText(result: { content?: unknown[] }): string {
   const blocks = Array.isArray(result.content) ? result.content : [];
@@ -60,10 +131,12 @@ function paint(view: unknown): void {
   }
   forcedMode = parsed.mode;
   document.documentElement.dataset.theme = forcedMode ?? hostTheme;
+  document.documentElement.style.setProperty("--cv-accent", parsed.accent ?? "#d7ff3e");
   renderView(canvas, parsed, {
     onAction: handleAction,
     onSubmit: handleSubmit,
   });
+  setNote("");
   setStatus("live", "ok");
 }
 
@@ -159,9 +232,16 @@ async function start(): Promise<void> {
     await bridge.connect();
     applyHostContext(bridge.hostContext);
     if (bridge.hostName) hostEl.textContent = bridge.hostName.toLowerCase();
+    hostLabel = labelForHost(bridge.hostName);
+    chatInput.placeholder = `Message ${hostLabel}…`;
+    chatInput.disabled = false;
+    syncSend();
     setStatus("connected", "ok");
   } catch (error) {
     console.error("Canvas could not connect to a host", error);
+    chatInput.placeholder = "Chat needs a host";
+    chatInput.disabled = true;
+    syncSend();
     renderEmpty(
       canvas,
       "This UI lives inside an MCP host. Open it from Claude, ChatGPT or another MCP Apps client.",
