@@ -576,7 +576,13 @@ const urls = `  ${cyan(`http://localhost:${PORT}`)}            console + live pr
   ${cyan(`http://localhost:${PORT}/health`)}     health check`;
 
 if (flag("--no-dev")) {
-  console.log(`\nStart the server with ${cyan("node scripts/dev.mjs")} (or ${cyan("npm run dev")} to rebuild first), then open:\n\n${urls}\n`);
+  // setup.sh knows where Node is, including the copy it downloaded, so it is
+  // the start command that still works when `node` is not on the PATH.
+  console.log(
+    isWindows
+      ? `\nStart the server with ${cyan("setup-windows.cmd")} (or ${cyan("npm run dev")} on a PATH with Node), then open:\n\n${urls}\n`
+      : `\nStart the server with ${cyan("bash setup.sh")} (or ${cyan("npm run dev")} on a PATH with Node), then open:\n\n${urls}\n`,
+  );
   console.log(`Full instructions, deployment and customising: ${bold("SETUP.md")}\n`);
   process.exit(0);
 }

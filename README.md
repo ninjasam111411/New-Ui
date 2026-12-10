@@ -97,6 +97,12 @@ rebuilds. The console, the endpoint and the port stay the same.
 | `node setup.mjs --version` | print just the version |
 | `node setup.mjs --no-update-check` | skip the check for this run |
 
+**Terminal says `zsh: command not found: node`?** Run `bash setup.sh` instead. It looks in Homebrew,
+nvm, Volta, asdf, fnm and mise first. If none has Node 20, it downloads Node 22 LTS into
+`.canvas-node` (about 50 MB, once): no admin password, nothing installed system-wide, and the next
+run reuses that copy. A folder installed before this change stops with **Node.js was not found** —
+run the one-line install above to refresh it.
+
 The chat panel shows the running version in its footer. Updates still install in Terminal: a
 browser cannot rebuild the server.
 

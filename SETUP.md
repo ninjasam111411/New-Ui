@@ -139,6 +139,8 @@ starts, so answering it there is safe.
 
 ### Windows notes
 
+- Install Node 20 first: `winget install OpenJS.NodeJS.LTS`, or https://nodejs.org. The
+  `.canvas-node` download is macOS and Linux only.
 - `setup-windows.cmd` and `setup.mjs --windows` are the paths that use `cmd.exe`; plain
   `node setup.mjs` on Windows does the same automatically. `--macos` on Windows is refused with a
   message rather than failing later.
@@ -392,6 +394,7 @@ connector at **No sign-in** and add an `Authorization: Bearer <token>` request h
 | Widget renders "no host" | The HTML was opened directly in a browser | It only works inside an MCP App host |
 | Widget is blank in Claude | Tool result had no `view` | Ask again; check `tools/call` output with curl |
 | `npm run dev` port busy | Something else owns 3000 | `node setup.mjs --port 3001`, or stop the other process |
+| `zsh: command not found: node` | Node is not on this Terminal's PATH, or not installed | `bash setup.sh`: it finds Node, or downloads a private copy into `.canvas-node` with no admin password. A folder installed before this change stops with **Node.js was not found**: run the one-line install in [README's Quick start](README.md#quick-start) |
 | Update check prints **could not reach GitHub** | No network, a proxy, or GitHub is down | Canvas starts normally; `node setup.mjs --update` once you are back online |
 | **Update failed** | The download host had not caught up with the push | Nothing was changed; run `node setup.mjs --update` again in a minute |
 | Windows: `spawn npm ENOENT` | `npm.cmd` run without a shell | Use `setup-windows.cmd` or `node setup.mjs --windows` |

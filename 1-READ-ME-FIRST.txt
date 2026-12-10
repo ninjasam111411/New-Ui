@@ -35,6 +35,11 @@ You never need to download this zip again. Every start prints a
 one exists it asks one question: y to update now, n to skip this time,
 a to always. Answer "a" once and it keeps itself current.
 
+Does Terminal say "command not found: node"? Use "bash setup.sh": it finds
+Node, or downloads its own copy into this folder, with no admin password.
+If it says Node.js was not found, this copy is older than that fix: download
+the zip again from GitHub, then run bash setup.sh in the new folder.
+
 
 MORE
 ----

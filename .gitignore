@@ -26,3 +26,6 @@ canvas-mcp.zip
 
 # Copies of edited files an update replaced
 .canvas-backups/
+
+# Node.js that setup.sh downloads when the Mac has none
+.canvas-node/

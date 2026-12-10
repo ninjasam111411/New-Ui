@@ -66,34 +66,106 @@ find_node() {
   command -v node >/dev/null 2>&1
 }
 
-if ! find_node; then
-  printf '%s\n' \
-    "" \
-    "  ✗ Node.js was not found." \
-    "" \
-    "  Canvas needs Node.js 20 or newer. Pick one:" \
-    "" \
-    "    Homebrew        brew install node" \
-    "    Installer       https://nodejs.org" \
-    "    nvm             curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash" \
-    "                    then open a new Terminal and run: nvm install 20" \
-    "" \
-    "  After installing, run this again:   bash setup.sh" \
-    ""
-  exit 1
-fi
+# No Node anywhere? Download a private copy into this folder. nodejs.org's tarball
+# needs no admin password and no Homebrew, and it lives in .canvas-node, which
+# updates never touch, so the next run finds it with no download at all.
+NODE_MAJOR=22
+NODE_HOME=".canvas-node"
 
-node_version="$(node -p 'process.versions.node' 2>/dev/null || echo unknown)"
-if [ "$node_version" = "unknown" ]; then
-  printf '%s\n' \
-    "" \
-    "  ✗ Node is installed at $(command -v node) but will not run." \
-    "" \
-    "  Reinstall Node 20 or newer:   brew install node" \
-    "  or download it from https://nodejs.org" \
-    ""
-  exit 1
-fi
+fetch() {
+  # $1 url, $2 destination file
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL --retry 2 --connect-timeout 20 "$1" -o "$2"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q -O "$2" "$1"
+  else
+    return 1
+  fi
+}
+
+bundle_node() {
+  if [ -x "$NODE_HOME/bin/node" ] && "./$NODE_HOME/bin/node" -p 'process.versions.node' >/dev/null 2>&1; then
+    PATH="$PWD/$NODE_HOME/bin:$PATH"
+    export PATH
+    printf '  Using the Node.js saved in %s\n' "$NODE_HOME"
+    return 0
+  fi
+
+  case "$(uname -s 2>/dev/null)" in
+    Darwin) node_os=darwin ;;
+    Linux) node_os=linux ;;
+    *) return 1 ;;
+  esac
+  case "$(uname -m 2>/dev/null)" in
+    arm64|aarch64) node_arch=arm64 ;;
+    x86_64|amd64) node_arch=x64 ;;
+    *) return 1 ;;
+  esac
+  command -v tar >/dev/null 2>&1 || return 1
+
+  base="https://nodejs.org/dist/latest-v${NODE_MAJOR}.x"
+  work="$(mktemp -d "${TMPDIR:-/tmp}"/canvas-node.XXXXXX)" || return 1
+  printf '  No Node 20 or newer found. Downloading Node %s LTS (about 50 MB, once) …\n' "$NODE_MAJOR"
+
+  if ! fetch "$base/SHASUMS256.txt" "$work/SHASUMS256.txt"; then
+    rm -rf "$work"
+    return 1
+  fi
+  pattern="  node-v[0-9.]+-${node_os}-${node_arch}\.tar\.gz$"
+  line="$(grep -E "$pattern" "$work/SHASUMS256.txt" | head -n 1)"
+  if [ -z "$line" ]; then
+    rm -rf "$work"
+    return 1
+  fi
+  expected="${line%% *}"
+  file="${line##* }"
+
+  if ! fetch "$base/$file" "$work/$file"; then
+    rm -rf "$work"
+    return 1
+  fi
+  actual=""
+  if command -v shasum >/dev/null 2>&1; then
+    actual="$(shasum -a 256 "$work/$file")"
+  elif command -v sha256sum >/dev/null 2>&1; then
+    actual="$(sha256sum "$work/$file")"
+  fi
+  actual="${actual%% *}"
+  if [ -z "$actual" ]; then
+    printf '  ✗ No shasum or sha256sum here, so the download cannot be checked. Not using it.\n'
+    rm -rf "$work"
+    return 1
+  fi
+  if [ "$actual" != "$expected" ]; then
+    printf '  ✗ The download did not match the checksum nodejs.org publishes. Not using it.\n'
+    rm -rf "$work"
+    return 1
+  fi
+
+  if ! mkdir -p "$work/unpack" || ! tar -xzf "$work/$file" -C "$work/unpack" --strip-components=1; then
+    rm -rf "$work"
+    return 1
+  fi
+  rm -rf "$NODE_HOME"
+  if ! mv "$work/unpack" "$NODE_HOME"; then
+    rm -rf "$work"
+    return 1
+  fi
+  rm -rf "$work"
+
+  if [ ! -x "$NODE_HOME/bin/node" ]; then
+    return 1
+  fi
+  PATH="$PWD/$NODE_HOME/bin:$PATH"
+  export PATH
+  bundled_version="$(./"$NODE_HOME/bin/node" -p 'process.versions.node' 2>/dev/null)"
+  if [ -z "$bundled_version" ]; then
+    bundled_version="$NODE_MAJOR"
+  fi
+  printf '  ✓ Node.js %s saved in %s — no admin password, nothing installed system-wide\n' \
+    "$bundled_version" "$NODE_HOME"
+  return 0
+}
 
 if [ ! -f setup.mjs ]; then
   printf '%s\n' \
@@ -102,6 +174,39 @@ if [ ! -f setup.mjs ]; then
     "" \
     "  Unzip the whole Canvas folder (the one containing setup.sh and setup.mjs)," \
     "  cd into it, then run:   bash setup.sh" \
+    ""
+  exit 1
+fi
+
+# Node 20 or newer, from this Mac or from the copy this folder keeps.
+need_bundled=0
+if find_node; then
+  major_now="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
+  case "$major_now" in
+    ''|*[!0-9]*) major_now=0 ;;
+  esac
+  if [ "$major_now" -lt 20 ]; then
+    printf '  Node %s is too old. Getting Node %s for this folder.\n' \
+      "$(node -v 2>/dev/null || echo '?')" "$NODE_MAJOR"
+    need_bundled=1
+  fi
+else
+  need_bundled=1
+fi
+
+if [ "$need_bundled" -eq 1 ] && ! bundle_node; then
+  printf '%s\n' \
+    "" \
+    "  ✗ Canvas needs Node.js 20 or newer, and the download did not work." \
+    "" \
+    "  Install it by hand, then run this again:" \
+    "" \
+    "    Homebrew        brew install node" \
+    "    Installer       https://nodejs.org" \
+    "    nvm             curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash" \
+    "                    then open a new Terminal and run: nvm install 20" \
+    "" \
+    "  Check the connection, then run:   bash setup.sh" \
     ""
   exit 1
 fi
