@@ -30,6 +30,11 @@ function el<K extends keyof HTMLElementTagNameMap>(
 
 const isHttp = location.protocol === "http:" || location.protocol === "https:";
 const endpointUrl = isHttp ? `${location.origin}/mcp` : "http://localhost:3000/mcp";
+// Claude can open its Add custom connector dialog with these values filled in.
+const connectUrl =
+  "https://claude.ai/customize/connectors?modal=add-custom-connector" +
+  `&connectorName=${encodeURIComponent("Canvas")}` +
+  `&connectorUrl=${encodeURIComponent(endpointUrl)}`;
 
 const stage = must<HTMLElement>("#stage");
 const preview = must<HTMLElement>("#preview");
@@ -313,7 +318,7 @@ function noteWithLink(textBefore: string): void {
     syncControls();
     defaultNote();
     chatInput.value = "";
-    stage.querySelector<HTMLButtonElement>(".connect-actions .cv-button-primary")?.focus();
+    stage.querySelector<HTMLButtonElement>(".connect-actions button.cv-button")?.focus();
   });
 
   chatNote.replaceChildren(
@@ -475,16 +480,18 @@ function paintConnect(): void {
   /* the three steps */
   const steps = el("ol", "connect-steps");
   steps.append(
-    step(1, ["In Claude, open ", strong("Settings → Connectors"), ", then ", strong("Add → Custom → Web"), "."]),
+    step(1, ["In Claude, open ", strong("Customize → Connectors"), "."]),
     step(2, [
-      "Name it ",
+      "Choose ",
+      strong("Add → Custom → Web"),
+      ". The dialog opens with ",
       strong("Canvas"),
-      ", paste the MCP address, and set authentication to ",
-      strong("No sign-in"),
-      ".",
+      " and this address filled in.",
     ]),
     step(3, [
-      "In a chat, turn the connector on and ask ",
+      "Set ",
+      strong("No sign-in"),
+      ", add it, then open a chat and ask ",
       strong("“Open Canvas.”"),
       " The card appears with this bar. Type in it, and the turn goes to Claude over MCP.",
     ]),
@@ -495,11 +502,11 @@ function paintConnect(): void {
   const actions = el("div", "connect-actions");
   const labels: Record<EndpointState, string> = {
     checking: "Checking the server…",
-    live: "I connected it — open the chat",
+    live: "I added it — open the preview",
     offline: "Server is not running",
     static: "Open from the Canvas server",
   };
-  const unlock = el("button", "cv-button cv-button-primary", labels[endpointState]);
+  const unlock = el("button", "cv-button cv-button-ghost", labels[endpointState]);
   unlock.type = "button";
   unlock.disabled = endpointState !== "live";
   unlock.addEventListener("click", () => {
@@ -514,12 +521,12 @@ function paintConnect(): void {
     chatInput.focus();
   });
 
-  const settings = el("a", "cv-button cv-button-ghost", "Claude settings ↗");
-  settings.href = "https://claude.ai/settings/connectors";
-  settings.target = "_blank";
-  settings.rel = "noreferrer";
+  const install = el("a", "cv-button cv-button-primary", "Connect in Claude ↗");
+  install.href = connectUrl;
+  install.target = "_blank";
+  install.rel = "noreferrer";
 
-  actions.append(unlock, settings);
+  actions.append(install, unlock);
   blocks.append(actions);
 
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -537,7 +544,7 @@ function paintConnect(): void {
     note([
       "No install and no key. ",
       guidance,
-      endpointState === "live" ? " The live chat is the same card inside Claude." : "",
+      endpointState === "live" ? " The preview below is a demo; the live chat is the card inside Claude." : "",
     ]),
   );
 

@@ -73,9 +73,10 @@ pins macOS/Linux and `setup-windows.cmd` pins Windows, so neither asks. Force on
 First run takes 1–3 minutes (mostly `npm install`); after that, about 10 seconds.
 
 Then open **http://localhost:3000**. You should see one chat panel. It asks you to connect Claude
-and shows the MCP address with a live state. The card gives the steps for Claude: **Settings →
-Connectors → Add → Custom → Web**, paste the address, choose **No sign-in**, then turn the
-connector on in a chat and ask **“Open Canvas.”** The card appears with its own chat bar.
+and shows the MCP address with a live state. **Connect in Claude** opens the Add custom connector
+dialog with the name and address filled in: **Customize → Connectors → Add → Custom → Web**.
+Choose **No sign-in**, then turn the connector on in a chat and ask **“Open Canvas.”** The card
+appears with its own chat bar.
 
 The panel checks `initialize` and `tools/list` when it loads. **live · 3 tools** means the MCP
 server answers. The UI is the `ui://canvas/view.html` resource. The chat under the button is a
