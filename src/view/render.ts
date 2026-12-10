@@ -58,6 +58,29 @@ export function asView(value: unknown): View | undefined {
   };
 }
 
+export type ChatTurn = { role: "user" | "model"; text: string };
+
+/**
+ * The conversation bubbles. Shared with the widget's outbox, which shows turns
+ * the user sent from the card before the model's next view echoes them.
+ */
+export function renderThread(turns: readonly ChatTurn[], title?: string): HTMLElement {
+  const wrap = el("div", "cv-block cv-thread");
+  if (title) wrap.append(el("h3", "cv-block-title", title));
+  for (const turn of turns) {
+    const text = turn.text.trim();
+    if (!text) continue;
+    const mine = turn.role === "user";
+    const row = el("div", `cv-turn ${mine ? "cv-turn-user" : "cv-turn-model"}`);
+    row.append(
+      el("span", "cv-turn-label", mine ? "You" : "AI"),
+      el("p", "cv-turn-text", text),
+    );
+    wrap.append(row);
+  }
+  return wrap;
+}
+
 export function renderEmpty(root: HTMLElement, message = "Waiting for a view from the model…"): void {
   root.replaceChildren();
   const wrap = el("div", "cv cv-empty");
@@ -76,6 +99,20 @@ function assertNever(value: never): undefined {
 
 function renderBlock(block: Block, handlers: RenderHandlers): HTMLElement | undefined {
   switch (block.type) {
+    case "chat": {
+      const messages = Array.isArray(block.messages) ? block.messages : [];
+      const turns: ChatTurn[] = messages
+        .map((message): ChatTurn => ({
+          role: message?.role === "user" ? "user" : "model",
+          text: str(message?.text, 1200),
+        }))
+        .filter((turn) => turn.text.trim().length > 0);
+      const wrap = renderThread(turns, str(block.title));
+      if (wrap.childElementCount === 0) {
+        wrap.append(el("p", "cv-empty-text", "This conversation arrived empty."));
+      }
+      return wrap;
+    }
     case "heading": {
       const wrap = el("div", "cv-block cv-heading");
       if (block.eyebrow) wrap.append(el("p", "cv-eyebrow", block.eyebrow));
@@ -334,6 +371,8 @@ export function renderView(root: HTMLElement, value: unknown, handlers: RenderHa
   if (head.childElementCount > 0) sheet.append(head);
 
   const blocks = el("div", "cv-blocks");
+  // A chat view reads as one surface: no inner padding beyond the card's own.
+  if (view.blocks.length === 1 && view.blocks[0]?.type === "chat") blocks.classList.add("cv-blocks-chat");
   for (const block of view.blocks) {
     if (!isRecord(block) || typeof block.type !== "string") continue;
     if (!KNOWN.has(block.type)) continue;

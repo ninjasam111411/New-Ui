@@ -23,20 +23,26 @@ export const SERVER_NAME = "canvas";
 export const SERVER_VERSION = CANVAS_VERSION;
 export const UI_URI = "ui://canvas/view.html";
 
-const INSTRUCTIONS = `Canvas gives you an interactive UI inside the conversation, not just text.
+const INSTRUCTIONS = `Canvas is a chat that you can draw in. The card holds the conversation, and the user
+types in the bar under it.
 
-Use render_ui whenever the answer is easier to scan than to read: a status, a comparison, a
-small dashboard, a set of numbers, a form, or anything with a next action. The view renders
-inline for the user. The card ends with a chat bar, and its buttons and forms send messages
+A message from the card is a normal user turn. Answer it with render_ui and put a chat block
+first: copy the whole conversation into it, oldest first — the user's message (role "user"),
+then your answer (role "model"). Add blocks under it when the answer needs numbers, a table, a
+chart, a form or buttons. A view with one chat block is a complete reply to a short question.
+
+Use render_ui for anything easier to scan than to read: a status, a comparison, a dashboard,
+a form, or a next action. The view renders inline, and its buttons and forms send messages
 back to you.
 
 Rules of thumb:
 - Call render_ui once per answer with a complete view; ${MAX_BLOCKS} blocks at most.
-- A message the user types in the card's chat bar is a normal user turn: answer it, and call
-  render_ui again with the answer so the card shows the reply too.
-- Prefer a stats block first, then a table or chart, then actions.
+- Repeat every earlier turn in the chat block. The card shows the thread, so the user can
+  scroll back without leaving it.
+- Prefer the chat block first, then stats, a table or chart, then actions.
 - Put real values in strings — preformat numbers and currency yourself.
 - Put any next step in an actions block, and put the sentence you want the user to send in its "prompt".
+- Keep your message text short (one or two sentences). The card is where the answer lives.
 - Always include a short text summary in your message too, for clients that cannot render UI.
 
 Call describe_blocks first if you are unsure of the view vocabulary.`;
@@ -53,7 +59,7 @@ export function createMcpServer(): McpServer {
     {
       title: "Render a UI",
       description:
-        `Draw an interactive card in the conversation. Pass a complete view: a title plus 1-${MAX_BLOCKS} blocks (heading, text, stats, card, table, chart, actions, form). The card ends with a chat bar that sends the user's text to you. Use this instead of long markdown when the user needs to scan numbers, compare rows, fill a form, or send a follow-up.`,
+        `Draw the reply into the card. Pass a complete view: a title plus 1-${MAX_BLOCKS} blocks (chat, heading, text, stats, card, table, chart, actions, form). For a message the user typed in the card, start with a chat block that repeats the whole thread, then any other blocks. Use this instead of long markdown when the user needs to scan numbers, compare rows, fill a form, or send a follow-up.`,
       inputSchema: { view: ViewSchema },
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { resourceUri: UI_URI } },

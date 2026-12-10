@@ -139,7 +139,24 @@ export const FORM_VIEW: View = {
   ],
 };
 
+export const CHAT_OPENING: Array<{ role: "user" | "model"; text: string }> = [
+  { role: "user", text: "What can you do in here?" },
+  {
+    role: "model",
+    text: "Talk to me. I answer in this thread, and I can draw stats, tables, charts, forms and buttons under it.",
+  },
+];
+
+export const CHAT_VIEW: View = {
+  eyebrow: "Canvas",
+  title: "Chat",
+  subtitle: "A conversation the model draws.",
+  accent: "#d7ff3e",
+  blocks: [{ type: "chat", messages: CHAT_OPENING }],
+};
+
 export const PRESETS = {
+  chat: { label: "Chat", view: CHAT_VIEW },
   launch: { label: "Launch", view: SAMPLE_VIEW },
   report: { label: "Report", view: REPORT_VIEW },
   form: { label: "Form", view: FORM_VIEW },
@@ -162,6 +179,7 @@ Top level
   blocks     1..${MAX_BLOCKS} blocks, top to bottom
 
 Blocks (each is { type, ... })
+  chat     { title?, messages: [{ role: "user" | "model", text }] }  the conversation, oldest first
   heading  { text, eyebrow? }
   text     { text }                            one short paragraph
   stats    { items: [{ label, value, hint? }] }  1-4 tiles, values preformatted
@@ -172,8 +190,10 @@ Blocks (each is { type, ... })
   form     { id, title?, description?, submitLabel?, fields: [{ name, label, type?, placeholder?, options?, required?, value? }] }
 
 Behaviour
-  - Every card ends with a chat bar. Text the user types there arrives as a user message;
-    answer it and draw the next view so the card follows the conversation.
+  - This is a chat. The user types in the card's bar; the card holds the conversation.
+  - Reply to a card message with render_ui: put a chat block first, copy the whole thread into it
+    (their message with role "user", then yours with role "model"), then add any other blocks.
+  - A view with one chat block is a complete reply for short answers.
   - actions[].prompt sends that text to you as the next user message.
   - actions[] without prompt calls canvas_event and shows the server reply.
   - A submitted form is sent back to you as a user message with the values.

@@ -4,8 +4,12 @@
  * It receives tool results over the MCP Apps bridge, paints them with the
  * shared renderer, and sends user intent back — as a new user message or as a
  * server tool call.
+ *
+ * The card is a chat: the model answers with a `chat` block that repeats the
+ * thread, so the conversation lives in the card. Turns typed in the bar show
+ * right away, and go away once the model's next view echoes them.
  */
-import { asView, renderEmpty, renderView } from "../view/render";
+import { asView, renderEmpty, renderThread, renderView } from "../view/render";
 import type { ActionItem } from "../view/spec";
 import { ViewBridge, type HostContext, type ToolResult } from "./bridge";
 
@@ -16,6 +20,7 @@ function need<T extends Element>(id: string): T {
 }
 
 const canvas = need<HTMLElement>("canvas");
+const outbox = need<HTMLElement>("outbox");
 const statusEl = need<HTMLElement>("status");
 const hostEl = need<HTMLElement>("host");
 const dot = need<HTMLElement>("dot");
@@ -28,6 +33,13 @@ const bridge = new ViewBridge();
 
 let hostLabel = "the model";
 let chatBusy = false;
+
+/** Turns typed in the bar that the model's next view has not echoed yet. */
+type PendingTurn = { id: number; text: string };
+let pending: PendingTurn[] = [];
+let nextPendingId = 1;
+let awaiting = false;
+let waitTimer = 0;
 
 let hostTheme: "light" | "dark" = "dark";
 let forcedMode: "light" | "dark" | undefined;
@@ -54,8 +66,8 @@ function labelForHost(name: string | undefined): string {
   return clean.charAt(0).toUpperCase() + clean.slice(1);
 }
 
-function shorten(text: string, max = 80): string {
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+function normalize(text: string): string {
+  return text.replace(/\s+/g, " ").trim().toLowerCase();
 }
 
 function setNote(text: string, state: "ok" | "error" = "ok"): void {
@@ -68,10 +80,35 @@ function syncSend(): void {
   chatSend.disabled = chatBusy || chatInput.disabled || chatInput.value.trim().length === 0;
 }
 
+/** The turns not yet in a view, plus a waiting row while the reply is on its way. */
+function paintOutbox(): void {
+  outbox.replaceChildren();
+  const turns = pending.map((turn) => ({ role: "user" as const, text: turn.text }));
+  if (turns.length > 0) outbox.append(renderThread(turns));
+  if (awaiting) {
+    outbox.append(
+      renderThread([{ role: "model", text: `Waiting for ${hostLabel}…` }]),
+    );
+  }
+  outbox.hidden = outbox.childElementCount === 0;
+}
+
+function settleReply(): void {
+  window.clearTimeout(waitTimer);
+  awaiting = false;
+  paintOutbox();
+}
+
 /** Send what the user typed to the model that this host connects to. */
 async function sendChat(): Promise<void> {
   const text = chatInput.value.trim();
   if (!text || chatBusy || chatInput.disabled) return;
+  const turn: PendingTurn = { id: nextPendingId++, text };
+  // Show it at once: the card is the conversation, not a form that clears.
+  pending.push(turn);
+  awaiting = true;
+  paintOutbox();
+  chatInput.value = "";
   chatBusy = true;
   syncSend();
   setStatus("sending", "pending");
@@ -79,15 +116,23 @@ async function sendChat(): Promise<void> {
   try {
     const result = await bridge.sendMessage(text);
     if (result.isError) throw new Error("The host rejected the message");
-    // Keep anything the user typed while the host was busy.
-    if (chatInput.value.trim() === text) chatInput.value = "";
     setStatus("sent to chat", "ok");
-    setNote(`Sent to ${hostLabel}: “${shorten(text)}” — press Send in the message box.`);
+    setNote(`Sent to ${hostLabel}. If it asks, press Send — the reply lands here.`);
+    // A host may never send a view back. Stop the waiting row after a while.
+    window.clearTimeout(waitTimer);
+    waitTimer = window.setTimeout(() => {
+      settleReply();
+      setNote(`No reply yet. Your message is in the chat.`);
+    }, 180000);
   } catch {
-    // The text stays in the box so it is not lost.
-    if (chatInput.value.trim() === text) chatInput.select();
+    // Take the turn back out and put the text in the box, so nothing is lost.
+    pending = pending.filter((item) => item.id !== turn.id);
+    awaiting = false;
+    paintOutbox();
+    if (chatInput.value.trim().length === 0) chatInput.value = text;
+    chatInput.select();
     setStatus("not sent", "error");
-    setNote("Could not send. Copy your text into the chat message box.", "error");
+    setNote(`Could not send. Press Send in ${hostLabel}'s message box, or try again.`, "error");
   } finally {
     chatBusy = false;
     syncSend();
@@ -123,11 +168,28 @@ function firstText(result: { content?: unknown[] }): string {
 }
 
 function paint(view: unknown): void {
+  const wasAwaiting = awaiting;
+  settleReply();
   const parsed = asView(view);
   if (!parsed) {
     renderEmpty(canvas, "The view arrived empty. Ask the model to draw it again.");
     return;
   }
+
+  // The model repeats the thread in a chat block. Drop the local copy of every
+  // turn it already shows, so the conversation never appears twice.
+  const echoed = new Set<string>();
+  for (const block of parsed.blocks) {
+    if (block.type !== "chat") continue;
+    for (const message of block.messages) {
+      if (message.role === "user") echoed.add(normalize(message.text));
+    }
+  }
+  if (echoed.size > 0) {
+    pending = pending.filter((turn) => !echoed.has(normalize(turn.text)));
+  }
+  paintOutbox();
+
   forcedMode = parsed.mode;
   document.documentElement.dataset.theme = forcedMode ?? hostTheme;
   document.documentElement.style.setProperty("--cv-accent", parsed.accent ?? "#d7ff3e");
@@ -137,12 +199,17 @@ function paint(view: unknown): void {
   });
   setNote("");
   setStatus("live", "ok");
+  // The user just spoke here; keep the caret here for the next turn.
+  if (wasAwaiting) chatInput.focus();
 }
 
 async function handleAction(item: ActionItem): Promise<void> {
   setStatus("sending", "pending");
   try {
     if (item.prompt) {
+      pending.push({ id: nextPendingId++, text: item.prompt });
+      awaiting = true;
+      paintOutbox();
       const result = await bridge.sendMessage(item.prompt);
       if (result.isError) throw new Error("The host rejected the message");
       setStatus("sent to chat", "ok");
@@ -169,6 +236,11 @@ async function handleAction(item: ActionItem): Promise<void> {
     }
     setStatus("could not send", "error");
     throw error;
+  } finally {
+    if (item.prompt) {
+      awaiting = false;
+      paintOutbox();
+    }
   }
 }
 
@@ -186,15 +258,22 @@ async function handleSubmit(
     throw error;
   }
   try {
+    pending.push({ id: nextPendingId++, text: summary });
+    awaiting = true;
+    paintOutbox();
     await bridge.sendMessage(summary);
     setStatus("sent to chat", "ok");
   } catch {
+    pending.pop();
+    awaiting = false;
+    paintOutbox();
     setStatus("saved on server", "ok");
   }
 }
 
 function showResult(result: ToolResult): void {
   if (result.isError) {
+    settleReply();
     renderEmpty(canvas, firstText(result) || "The tool returned an error.");
     setStatus("tool error", "error");
     return;
@@ -205,6 +284,7 @@ function showResult(result: ToolResult): void {
     paint(view);
     return;
   }
+  settleReply();
   renderEmpty(canvas, firstText(result) || "No view in this result.");
   setStatus("text only", "ok");
 }
@@ -213,7 +293,10 @@ function showResult(result: ToolResult): void {
 // immediately after initialization.
 bridge.on("onToolInput", () => setStatus("drawing", "pending"));
 bridge.on("onToolResult", showResult);
-bridge.on("onToolCancelled", () => setStatus("cancelled", "error"));
+bridge.on("onToolCancelled", () => {
+  settleReply();
+  setStatus("cancelled", "error");
+});
 bridge.on("onHostContext", applyHostContext);
 
 expandBtn.addEventListener("click", async () => {
@@ -226,7 +309,7 @@ expandBtn.addEventListener("click", async () => {
 });
 
 async function start(): Promise<void> {
-  renderEmpty(canvas, "Connecting to the host…");
+  renderEmpty(canvas, "Say something below. The answer lands in this card.");
   try {
     await bridge.connect();
     applyHostContext(bridge.hostContext);
@@ -243,7 +326,7 @@ async function start(): Promise<void> {
     syncSend();
     renderEmpty(
       canvas,
-      "This UI lives inside an MCP host. Open it from Claude, ChatGPT or another MCP Apps client.",
+      "This chat lives inside an MCP host. Open it from Claude, ChatGPT or another MCP Apps client.",
     );
     setStatus("no host", "error");
   }

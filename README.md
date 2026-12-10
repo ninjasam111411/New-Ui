@@ -1,9 +1,10 @@
 # Canvas
 
-An MCP server that gives AI clients an interactive UI instead of a wall of text. Connect it to
-Claude, ChatGPT, VS Code or anything that speaks MCP: the model calls `render_ui`, the host paints
-the view inside the conversation, and the buttons, forms and chat bar talk back to the model. Hosts
-that implement MCP Apps render it inline; text-only clients get the summary.
+An MCP server that gives the conversation a surface. The card is a chat: you type in it, the model
+answers in it, and it draws the stats, tables, forms and buttons under the words. Connect it to
+Claude, ChatGPT, VS Code or anything that speaks MCP. The model calls `render_ui` with a chat
+transcript plus whatever blocks fit the answer. Hosts that implement MCP Apps render it inline;
+text-only clients get the summary.
 
 - **One endpoint** — `POST /mcp`, Streamable HTTP, stateless, JSON responses.
 - **One resource** — `ui://canvas/view.html`, ~23 kB of self-contained HTML, no external requests, no
@@ -143,13 +144,14 @@ A view is a title, an optional accent colour and up to twelve blocks:
 }
 ```
 
-Blocks: `heading`, `text`, `stats`, `card`, `table`, `chart`, `actions`, `form`.
+Blocks: `chat`, `heading`, `text`, `stats`, `card`, `table`, `chart`, `actions`, `form`.
 `describe_blocks` hands the model the same cheatsheet at runtime.
 
-Every card ends with a chat bar. A message typed there goes to the model as a user message, so the
-user can keep talking without leaving the card. The reply comes back as a new view when the model
-calls `render_ui` again. In Claude the text lands in the message box with a consent banner: the
-user presses Send to allow it.
+A card is a conversation. The chat bar under it sends a user message, and the model answers with
+the next `render_ui` call: a `chat` block that repeats the thread, then any blocks the answer
+needs. The widget shows the new turn as you type it, and removes it once the model's view echoes
+it, so the thread appears once. In Claude the text lands in the message box with a consent banner:
+the user presses Send to allow it. Hosts that accept `ui/message` directly skip that press.
 
 ## Scripts
 

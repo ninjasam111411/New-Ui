@@ -4,7 +4,8 @@
  */
 import { CANVAS_REPO, CANVAS_VERSION } from "../generated/version";
 import { renderView } from "../view/render";
-import { PRESETS, type PresetKey } from "../view/samples";
+import type { View } from "../view/spec";
+import { CHAT_OPENING, PRESETS, type PresetKey } from "../view/samples";
 
 function must<T extends Element>(selector: string): T {
   const node = document.querySelector<T>(selector);
@@ -215,7 +216,7 @@ const spec = must<HTMLTextAreaElement>("#spec");
 const specError = must<HTMLElement>("#spec-error");
 const presetBar = must<HTMLElement>("#presets");
 
-let preset: PresetKey = "launch";
+let preset: PresetKey = "chat";
 let mode: "auto" | "dark" | "light" = "dark";
 
 const lightQuery = window.matchMedia("(prefers-color-scheme: light)");
@@ -228,30 +229,104 @@ function applyTheme(): void {
 
 /* ------------------------------------------------------------- demo chat */
 
-// The card's chat bar, shown under the preview. The real bar lives in the
-// widget; here it shows what the bar looks like and where the text goes.
+// A working chat in the preview: each message becomes a view whose first block
+// is a chat transcript — the same shape the model sends. The replies are
+// scripted in this browser; in Claude the text goes to Claude.
 const demoInput = must<HTMLInputElement>("#demo-chat-input");
 const demoSend = must<HTMLButtonElement>("#demo-chat-send");
 const demoNote = must<HTMLElement>("#demo-chat-note");
 const demoDefault = demoNote.textContent ?? "";
 
+const demoThread: Array<{ role: "user" | "model"; text: string }> = CHAT_OPENING.map(
+  (message) => ({ ...message }),
+);
+let demoBusy = false;
+
+const DEMO_REPLIES: Array<{ match: RegExp; reply: string }> = [
+  {
+    match: /install|setup|download|zip|mac|windows|password/i,
+    reply:
+      "One download, then Canvas updates itself. On a Mac: unzip, then run setup-macos.command — no admin password. On Windows: run setup-windows.cmd.",
+  },
+  {
+    match: /connect|connector|claude|chatgpt|vscode|host/i,
+    reply:
+      "In Claude: Settings → Connectors → Add custom connector, paste the /mcp URL, choose No sign-in. Then ask for anything.",
+  },
+  {
+    match: /update|version|newer/i,
+    reply:
+      "Canvas checks GitHub when it starts. Press Check again above, or run node setup.mjs --update in the server folder.",
+  },
+  {
+    match: /price|cost|pay|free|account|key/i,
+    reply: "Free and open source. No key, no account, no database.",
+  },
+  {
+    match: /hello|hi\b|hey/i,
+    reply:
+      "Hello. Type anything. This demo replies from a script; in Claude the turn goes to Claude and comes back into this thread.",
+  },
+  {
+    match: /block|draw|table|chart|form|stat|ui|button/i,
+    reply:
+      "Ask for a status, a table, a chart, a form or a set of buttons. Under this thread the card draws what the answer needs.",
+  },
+];
+
+function demoReply(text: string): string {
+  for (const entry of DEMO_REPLIES) {
+    if (entry.match.test(text)) return entry.reply;
+  }
+  return "In Claude that message goes to Claude. The reply comes back as a render_ui call whose chat block repeats the thread — like this demo.";
+}
+
+function demoView(): View {
+  return {
+    eyebrow: "Live demo",
+    title: "Chat",
+    subtitle: "Scripted replies, the same view the model sends.",
+    accent: "#d7ff3e",
+    blocks: [{ type: "chat", messages: demoThread }],
+  };
+}
+
+function paintDemo(): void {
+  const view = demoView();
+  // Keep the spec panel in step with the chat: it is one render_ui call.
+  spec.value = JSON.stringify(view, null, 2);
+  clearError();
+  renderView(stage, view, {});
+  applyTheme();
+  preset = "chat";
+  markPreset();
+}
+
 function syncDemo(): void {
-  demoSend.disabled = demoInput.value.trim().length === 0;
+  demoInput.disabled = demoBusy;
+  demoSend.disabled = demoBusy || demoInput.value.trim().length === 0;
 }
 
 function sendDemo(): void {
   const text = demoInput.value.trim();
-  if (!text) return;
+  if (!text || demoBusy) return;
+  demoBusy = true;
   demoInput.value = "";
   syncDemo();
-  const short = text.length > 80 ? `${text.slice(0, 79)}…` : text;
-  demoNote.textContent = `“${short}” goes to the model as a user message. In Claude it lands in the message box: press Send there.`;
-  demoNote.dataset.state = "ok";
+  demoThread.push({ role: "user", text });
+  paintDemo();
+  demoNote.textContent = "Typing…";
+  window.setTimeout(() => {
+    demoThread.push({ role: "model", text: demoReply(text) });
+    paintDemo();
+    demoBusy = false;
+    syncDemo();
+    demoNote.textContent = "Demo reply. In Claude, this turn goes to Claude and comes back as a view.";
+  }, 650);
 }
 
 demoInput.addEventListener("input", () => {
   demoNote.textContent = demoDefault;
-  delete demoNote.dataset.state;
   syncDemo();
 });
 
@@ -345,9 +420,9 @@ spec.addEventListener("input", () => {
 
 must<HTMLButtonElement>("#render").addEventListener("click", paint);
 must<HTMLButtonElement>("#reset").addEventListener("click", () => {
-  preset = "launch";
+  preset = "chat";
   markPreset();
-  setSpec(PRESETS.launch.view);
+  setSpec(PRESETS.chat.view);
 });
 
 /* ------------------------------------------------------------------- tabs */
@@ -460,6 +535,6 @@ probeButton.addEventListener("click", async () => {
 /* ------------------------------------------------------------------- boot */
 
 markPreset();
-setSpec(PRESETS.launch.view);
+setSpec(PRESETS.chat.view);
 void checkHealth();
 void checkUpdates();

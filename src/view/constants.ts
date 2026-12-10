@@ -11,6 +11,7 @@
 export const MAX_BLOCKS = 12;
 
 export const BLOCK_TYPES = [
+  "chat",
   "heading",
   "text",
   "stats",

@@ -1,6 +1,6 @@
 {
   "name": "canvas-mcp",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "description": "Canvas — an MCP App server that gives Claude, ChatGPT and any MCP host an interactive UI to draw and drive.",
@@ -32,5 +32,9 @@
   "engines": {
     "node": ">=20"
   },
-  "os": ["darwin", "linux", "win32"]
+  "os": [
+    "darwin",
+    "linux",
+    "win32"
+  ]
 }

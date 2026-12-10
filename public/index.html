@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Canvas — an MCP App server</title>
+    <title>Canvas — a chat your AI draws in</title>
     <meta
       name="description"
-      content="Canvas is an MCP server that hands AI clients an interactive UI instead of a wall of text. Connect it to Claude, ChatGPT, VS Code or anything that speaks MCP."
+      content="Canvas is an MCP server that gives the conversation a surface: the card is a chat with the model, and the model draws stats, tables, forms and buttons in it. Works in Claude, ChatGPT, VS Code or anything that speaks MCP."
     />
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -31,12 +31,12 @@
 
       <main>
         <section class="hero">
-          <p class="eyebrow">Streamable HTTP · MCP Apps</p>
-          <h1>A UI your AI <em>draws</em>, then drives.</h1>
+          <p class="eyebrow">Streamable HTTP · MCP Apps · Chat</p>
+          <h1>A <em>chat</em> your AI draws in.</h1>
           <p class="lede">
-            Canvas is an MCP server that answers with an interface instead of a wall of text. The model
-            calls <code>render_ui</code>, the host paints the view inside the conversation, and the
-            buttons, forms and chat bar talk straight back to the model.
+            Canvas is an MCP server that gives the conversation a surface. The card is a chat: you type
+            in it, the model answers in it, and it draws the stats, tables, forms and buttons under the
+            words. No more wall of text, and no more reply that scrolls away.
           </p>
 
           <div class="endpoint">
@@ -92,12 +92,14 @@
                 <button class="cv-chat-send" id="demo-chat-send" type="button" aria-label="Send message" disabled>↑</button>
               </div>
               <p class="cv-chat-note" id="demo-chat-note">
-                This bar sits under the card in Claude. Text you send here is a preview.
+                This is a live demo. Replies come from a script in this page; in Claude, your text goes
+                to Claude.
               </p>
             </div>
             <p class="panel-note">
-              The exact renderer the widget ships, drawn from the JSON on the right. Inside a host, the
-              card also follows the host's light or dark theme.
+              The exact renderer the widget ships. Type in the bar: the demo answers as a view, and the
+              JSON on the right grows with each turn. In a host, the card also follows its light or dark
+              theme.
             </p>
           </div>
 
@@ -135,7 +137,10 @@
               <li>Open <strong>Settings → Connectors → Add custom connector</strong>.</li>
               <li>Name it <strong>Canvas</strong> and paste the endpoint above as the URL.</li>
               <li>Set authentication to <strong>No sign-in</strong>, then add it.</li>
-              <li>Turn the connector on in a chat and ask: <em>“Draw me a launch readiness dashboard.”</em></li>
+              <li>
+                Turn the connector on in a chat and ask: <em>“Draw me a launch readiness dashboard.”</em>
+                Then answer in the card's own chat bar.
+              </li>
             </ol>
             <p class="note">
               claude.ai and the desktop app fetch the server from Anthropic's network, so the URL must be
@@ -203,13 +208,13 @@ claude -p "Use render_ui to show a two-block status card."</code></pre>
         <section class="section" id="tools">
           <div class="section-head">
             <h2>What the model gets</h2>
-            <p>Three tools and one UI resource, advertised over standard MCP discovery.</p>
+            <p>Three tools and one UI resource. Each reply can be a chat turn plus the blocks that fit it.</p>
           </div>
 
           <div class="tool-grid">
             <article class="tool">
               <header><code>render_ui</code><span class="kind">tool</span></header>
-              <p>Draws a view: title, subtitle, accent and up to twelve blocks. Linked to the UI resource through <code>_meta.ui.resourceUri</code>.</p>
+              <p>Draws a reply: title, subtitle, accent and up to twelve blocks, starting with the chat transcript. Linked to the UI resource through <code>_meta.ui.resourceUri</code>.</p>
               <p class="meta">1–12 blocks</p>
             </article>
             <article class="tool">

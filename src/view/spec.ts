@@ -91,6 +91,23 @@ const Field = z.object({
   value: z.string().max(120).optional().describe("Prefilled value."),
 });
 
+const ChatMessage = z.object({
+  role: z
+    .enum(["user", "model", "assistant"])
+    .describe("Who said it: 'user' for the person, 'model' for you. 'assistant' also works."),
+  text: z.string().min(1).max(1200).describe("What was said. Line breaks are kept."),
+});
+
+const Chat = z.object({
+  type: z.literal("chat"),
+  title: z.string().max(80).optional(),
+  messages: z
+    .array(ChatMessage)
+    .min(1)
+    .max(30)
+    .describe("The conversation, oldest first. Repeat the earlier turns so the card shows the thread."),
+});
+
 const Form = z.object({
   type: z.literal("form"),
   id: z.string().min(1).max(40),
@@ -101,6 +118,7 @@ const Form = z.object({
 });
 
 export const BlockSchema = z.discriminatedUnion("type", [
+  Chat,
   Heading,
   Text,
   Stats,

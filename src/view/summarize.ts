@@ -10,6 +10,11 @@ export function summarizeView(view: View): string {
   if (view.title) parts.push(view.title);
   for (const block of view.blocks) {
     switch (block.type) {
+      case "chat": {
+        const last = block.messages[block.messages.length - 1];
+        if (last) parts.push(`${last.role === "user" ? "User" : "Reply"}: ${last.text}`);
+        break;
+      }
       case "heading":
         parts.push(block.text);
         break;
