@@ -246,6 +246,11 @@ let demoBusy = false;
 
 const DEMO_REPLIES: Array<{ match: RegExp; reply: string }> = [
   {
+    match: /\btalk\b|\bchat\b|\bsay\b|message/i,
+    reply:
+      "Yes. Type in this bar: your turn appears here, and the reply comes back as the next view. In Claude, the first one asks you to press Send.",
+  },
+  {
     match: /install|setup|download|mac|windows|password/i,
     reply:
       "Unzip, then run setup-macos.command or setup-windows.cmd. One download, no admin password, and it updates itself after that.",
