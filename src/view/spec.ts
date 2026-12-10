@@ -104,8 +104,8 @@ const Chat = z.object({
   messages: z
     .array(ChatMessage)
     .min(1)
-    .max(30)
-    .describe("The conversation, oldest first. Repeat the earlier turns so the card shows the thread."),
+    .max(60)
+    .describe("The conversation, oldest first. Repeat the recent turns so the card shows the thread."),
 });
 
 const Form = z.object({

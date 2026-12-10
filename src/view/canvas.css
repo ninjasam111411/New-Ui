@@ -506,6 +506,13 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  /* A long thread scrolls inside the card, so the composer stays in reach. */
+  max-height: 380px;
+  padding-right: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--cv-line) transparent;
 }
 
 .cv-turn {

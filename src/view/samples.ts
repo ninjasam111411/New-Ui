@@ -191,9 +191,17 @@ Blocks (each is { type, ... })
 
 Behaviour
   - This is a chat. The user types in the card's bar; the card holds the conversation.
-  - Reply to a card message with render_ui: put a chat block first, copy the whole thread into it
+  - Reply to a card message with render_ui: put a chat block first, copy the recent turns into it
     (their message with role "user", then yours with role "model"), then add any other blocks.
+    Keep the last 24 messages or so; the card scrolls a long thread.
   - A view with one chat block is a complete reply for short answers.
+
+Chat example
+  { "eyebrow": "Canvas", "title": "Chat", "blocks": [
+    { "type": "chat", "messages": [
+      { "role": "user", "text": "What changed this week?" },
+      { "role": "model", "text": "Three things. The first is the pricing copy." }
+    ] }] }
   - actions[].prompt sends that text to you as the next user message.
   - actions[] without prompt calls canvas_event and shows the server reply.
   - A submitted form is sent back to you as a user message with the values.

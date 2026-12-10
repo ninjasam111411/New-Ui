@@ -12,7 +12,7 @@ import {
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { MAX_BLOCKS } from "../view/constants";
-import { BLOCK_CHEATSHEET, SAMPLE_VIEW } from "../view/samples";
+import { BLOCK_CHEATSHEET, CHAT_VIEW, SAMPLE_VIEW } from "../view/samples";
 import { BLOCK_TYPES } from "../view/constants";
 import { ViewSchema } from "../view/spec";
 import { summarizeView } from "../view/summarize";
@@ -27,8 +27,8 @@ const INSTRUCTIONS = `Canvas is a chat that you can draw in. The card holds the 
 types in the bar under it.
 
 A message from the card is a normal user turn. Answer it with render_ui and put a chat block
-first: copy the whole conversation into it, oldest first — the user's message (role "user"),
-then your answer (role "model"). Add blocks under it when the answer needs numbers, a table, a
+first: copy the recent turns into it, oldest first — the user's message (role "user"), then
+your answer (role "model"). Add blocks under it when the answer needs numbers, a table, a
 chart, a form or buttons. A view with one chat block is a complete reply to a short question.
 
 Use render_ui for anything easier to scan than to read: a status, a comparison, a dashboard,
@@ -37,8 +37,8 @@ back to you.
 
 Rules of thumb:
 - Call render_ui once per answer with a complete view; ${MAX_BLOCKS} blocks at most.
-- Repeat every earlier turn in the chat block. The card shows the thread, so the user can
-  scroll back without leaving it.
+- Repeat up to about 24 recent messages in the chat block. The card scrolls the thread, so
+  the user can read back without leaving it.
 - Prefer the chat block first, then stats, a table or chart, then actions.
 - Put real values in strings — preformat numbers and currency yourself.
 - Put any next step in an actions block, and put the sentence you want the user to send in its "prompt".
@@ -83,6 +83,7 @@ export function createMcpServer(): McpServer {
       structuredContent: {
         blockTypes: BLOCK_TYPES,
         maxBlocks: MAX_BLOCKS,
+        chatExample: CHAT_VIEW,
         example: SAMPLE_VIEW,
       },
     }),

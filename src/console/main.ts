@@ -218,6 +218,8 @@ const presetBar = must<HTMLElement>("#presets");
 
 let preset: PresetKey = "chat";
 let mode: "auto" | "dark" | "light" = "dark";
+/** True while the spec editor holds text the user typed, not a rendered view. */
+let specEdited = false;
 
 const lightQuery = window.matchMedia("(prefers-color-scheme: light)");
 
@@ -244,33 +246,19 @@ let demoBusy = false;
 
 const DEMO_REPLIES: Array<{ match: RegExp; reply: string }> = [
   {
-    match: /install|setup|download|zip|mac|windows|password/i,
+    match: /install|setup|download|mac|windows|password/i,
     reply:
-      "One download, then Canvas updates itself. On a Mac: unzip, then run setup-macos.command — no admin password. On Windows: run setup-windows.cmd.",
+      "Unzip, then run setup-macos.command or setup-windows.cmd. One download, no admin password, and it updates itself after that.",
   },
   {
     match: /connect|connector|claude|chatgpt|vscode|host/i,
     reply:
-      "In Claude: Settings → Connectors → Add custom connector, paste the /mcp URL, choose No sign-in. Then ask for anything.",
+      "In Claude: Settings → Connectors → Add custom connector, paste the /mcp URL, choose No sign-in. The first message from a card asks you to press Send.",
   },
   {
     match: /update|version|newer/i,
     reply:
       "Canvas checks GitHub when it starts. Press Check again above, or run node setup.mjs --update in the server folder.",
-  },
-  {
-    match: /price|cost|pay|free|account|key/i,
-    reply: "Free and open source. No key, no account, no database.",
-  },
-  {
-    match: /hello|hi\b|hey/i,
-    reply:
-      "Hello. Type anything. This demo replies from a script; in Claude the turn goes to Claude and comes back into this thread.",
-  },
-  {
-    match: /block|draw|table|chart|form|stat|ui|button/i,
-    reply:
-      "Ask for a status, a table, a chart, a form or a set of buttons. Under this thread the card draws what the answer needs.",
   },
 ];
 
@@ -295,6 +283,7 @@ function paintDemo(): void {
   const view = demoView();
   // Keep the spec panel in step with the chat: it is one render_ui call.
   spec.value = JSON.stringify(view, null, 2);
+  specEdited = false;
   clearError();
   renderView(stage, view, {});
   applyTheme();
@@ -313,6 +302,7 @@ function sendDemo(): void {
   demoBusy = true;
   demoInput.value = "";
   syncDemo();
+  const replaced = specEdited;
   demoThread.push({ role: "user", text });
   paintDemo();
   demoNote.textContent = "Typing…";
@@ -321,7 +311,9 @@ function sendDemo(): void {
     paintDemo();
     demoBusy = false;
     syncDemo();
-    demoNote.textContent = "Demo reply. In Claude, this turn goes to Claude and comes back as a view.";
+    demoNote.textContent = replaced
+      ? "Demo reply. The spec panel now shows this view, not your edit."
+      : "Demo reply. In Claude, this turn goes to Claude and comes back as a view.";
   }, 650);
 }
 
@@ -374,6 +366,7 @@ function paint(): void {
 
 function setSpec(value: unknown): void {
   spec.value = JSON.stringify(value, null, 2);
+  specEdited = false;
   paint();
 }
 
@@ -413,6 +406,7 @@ lightQuery.addEventListener("change", () => {
 });
 
 spec.addEventListener("input", () => {
+  specEdited = true;
   for (const button of presetBar.querySelectorAll<HTMLButtonElement>("button")) {
     button.classList.remove("is-active");
   }

@@ -67,7 +67,13 @@ function labelForHost(name: string | undefined): string {
 }
 
 function normalize(text: string): string {
-  return text.replace(/\s+/g, " ").trim().toLowerCase();
+  // Models re-quote the user's text with different case and punctuation.
+  // Compare letters and digits only, in any script.
+  return text
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
 }
 
 function setNote(text: string, state: "ok" | "error" = "ok"): void {
@@ -91,6 +97,24 @@ function paintOutbox(): void {
     );
   }
   outbox.hidden = outbox.childElementCount === 0;
+  for (const thread of outbox.querySelectorAll<HTMLElement>(".cv-thread")) {
+    thread.scrollTop = thread.scrollHeight;
+  }
+}
+
+/** Show a turn at once, so the card feels typed in, not submitted. */
+function queueTurn(text: string): PendingTurn {
+  const turn: PendingTurn = { id: nextPendingId++, text };
+  pending.push(turn);
+  awaiting = true;
+  paintOutbox();
+  return turn;
+}
+
+function dropTurn(turn: PendingTurn): void {
+  pending = pending.filter((item) => item.id !== turn.id);
+  awaiting = false;
+  paintOutbox();
 }
 
 function settleReply(): void {
@@ -103,11 +127,7 @@ function settleReply(): void {
 async function sendChat(): Promise<void> {
   const text = chatInput.value.trim();
   if (!text || chatBusy || chatInput.disabled) return;
-  const turn: PendingTurn = { id: nextPendingId++, text };
-  // Show it at once: the card is the conversation, not a form that clears.
-  pending.push(turn);
-  awaiting = true;
-  paintOutbox();
+  const turn = queueTurn(text);
   chatInput.value = "";
   chatBusy = true;
   syncSend();
@@ -126,9 +146,7 @@ async function sendChat(): Promise<void> {
     }, 180000);
   } catch {
     // Take the turn back out and put the text in the box, so nothing is lost.
-    pending = pending.filter((item) => item.id !== turn.id);
-    awaiting = false;
-    paintOutbox();
+    dropTurn(turn);
     if (chatInput.value.trim().length === 0) chatInput.value = text;
     chatInput.select();
     setStatus("not sent", "error");
@@ -182,11 +200,16 @@ function paint(view: unknown): void {
   for (const block of parsed.blocks) {
     if (block.type !== "chat") continue;
     for (const message of block.messages) {
-      if (message.role === "user") echoed.add(normalize(message.text));
+      if (message.role !== "user") continue;
+      const key = normalize(message.text);
+      if (key) echoed.add(key);
     }
   }
   if (echoed.size > 0) {
-    pending = pending.filter((turn) => !echoed.has(normalize(turn.text)));
+    pending = pending.filter((turn) => {
+      const key = normalize(turn.text);
+      return !key || !echoed.has(key);
+    });
   }
   paintOutbox();
 
@@ -197,6 +220,10 @@ function paint(view: unknown): void {
     onAction: handleAction,
     onSubmit: handleSubmit,
   });
+  // A long thread scrolls; the newest turn is the one to see.
+  for (const thread of canvas.querySelectorAll<HTMLElement>(".cv-thread")) {
+    thread.scrollTop = thread.scrollHeight;
+  }
   setNote("");
   setStatus("live", "ok");
   // The user just spoke here; keep the caret here for the next turn.
@@ -205,41 +232,39 @@ function paint(view: unknown): void {
 
 async function handleAction(item: ActionItem): Promise<void> {
   setStatus("sending", "pending");
-  try {
-    if (item.prompt) {
-      pending.push({ id: nextPendingId++, text: item.prompt });
-      awaiting = true;
-      paintOutbox();
-      const result = await bridge.sendMessage(item.prompt);
-      if (result.isError) throw new Error("The host rejected the message");
-      setStatus("sent to chat", "ok");
-      return;
+  if (!item.prompt) {
+    try {
+      const result = await bridge.callTool("canvas_event", { event: "action", action: item.id });
+      if (result.isError) throw new Error(firstText(result) || "Tool call failed");
+      setStatus(firstText(result) || "done", "ok");
+    } catch (error) {
+      setStatus("could not send", "error");
+      throw error;
     }
-    const result = await bridge.callTool("canvas_event", { event: "action", action: item.id });
-    if (result.isError) throw new Error(firstText(result) || "Tool call failed");
-    setStatus(firstText(result) || "done", "ok");
+    return;
+  }
+
+  const turn = queueTurn(item.prompt);
+  try {
+    const result = await bridge.sendMessage(item.prompt);
+    if (result.isError) throw new Error("The host rejected the message");
+    setStatus("sent to chat", "ok");
+    return;
   } catch (error) {
     // A host may not let the view post chat messages. Fall back to the server so
     // the click still reaches code that can act on it.
-    if (item.prompt) {
-      try {
-        await bridge.callTool("canvas_event", {
-          event: "prompt",
-          action: item.id,
-          prompt: item.prompt,
-        });
-        setStatus("sent to server", "ok");
-        return;
-      } catch {
-        // fall through to the error state
-      }
-    }
-    setStatus("could not send", "error");
-    throw error;
-  } finally {
-    if (item.prompt) {
-      awaiting = false;
-      paintOutbox();
+    try {
+      await bridge.callTool("canvas_event", {
+        event: "prompt",
+        action: item.id,
+        prompt: item.prompt,
+      });
+      dropTurn(turn);
+      setStatus("sent to server", "ok");
+    } catch {
+      dropTurn(turn);
+      setStatus("could not send", "error");
+      throw error;
     }
   }
 }
@@ -257,16 +282,12 @@ async function handleSubmit(
     setStatus("could not send", "error");
     throw error;
   }
+  const turn = queueTurn(summary);
   try {
-    pending.push({ id: nextPendingId++, text: summary });
-    awaiting = true;
-    paintOutbox();
     await bridge.sendMessage(summary);
     setStatus("sent to chat", "ok");
   } catch {
-    pending.pop();
-    awaiting = false;
-    paintOutbox();
+    dropTurn(turn);
     setStatus("saved on server", "ok");
   }
 }
