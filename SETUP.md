@@ -72,18 +72,14 @@ pins macOS/Linux and `setup-windows.cmd` pins Windows, so neither asks. Force on
 
 First run takes 1–3 minutes (mostly `npm install`); after that, about 10 seconds.
 
-Then open **http://localhost:3000**. You should see the console page with a live preview, the
-endpoint, and a **Test endpoint** button.
+Then open **http://localhost:3000**. You should see one chat panel. It asks you to connect Claude
+and shows the MCP address with a live state. The card gives the steps for Claude: **Settings →
+Connectors → Add → Custom → Web**, paste the address, choose **No sign-in**, then turn the
+connector on in a chat and ask **“Open Canvas.”** The card appears with its own chat bar.
 
-Click **Test endpoint**. A healthy server answers with:
-
-```
-initialize      → canvas 1.1.0 · protocol 2025-06-18
-tools/list      → render_ui, describe_blocks, canvas_event
-resources/read  → text/html;profile=mcp-app · ~23 kB
-```
-
-If you see that, the MCP server is working. The UI is the `ui://canvas/view.html` resource.
+The panel checks `initialize` and `tools/list` when it loads. **live · 3 tools** means the MCP
+server answers. The UI is the `ui://canvas/view.html` resource. The chat under the button is a
+preview; the live card is the same one inside Claude.
 
 ### Updating
 
@@ -130,9 +126,9 @@ there), and `node setup.mjs --auto-update off` stops the automatic install — t
 still reports a new version and asks. In one run,
 `CANVAS_WATCH=0` skips it and `CANVAS_WATCH_INTERVAL_MS` changes the wait between checks.
 
-The console page shows the same version under **System software**, with a **Check again** button.
-That page can report an update but not install one: a browser cannot rebuild the server, so the
-install stays in Terminal, where your files are.
+The chat panel shows the running version in its footer. That page can report a version but not
+install one: a browser cannot rebuild the server, so the install stays in Terminal, where your
+files are.
 
 If the new version fails to install or build, Canvas restores the files it replaced, runs the
 previous version again, and skips that release until a newer one is out. Stop a running server
@@ -204,7 +200,7 @@ it.
 
 | URL | What it is |
 | --- | --- |
-| `/` | Console: preview, spec editor, connect instructions, handshake test |
+| `/` | Chat panel: connect Claude, then preview the card |
 | `/mcp` | The MCP endpoint. `POST` only (streamable HTTP, stateless) |
 | `/health` | JSON liveness check |
 
@@ -389,7 +385,7 @@ connector at **No sign-in** and add an `Authorization: Bearer <token>` request h
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | Console says **offline** | Worker not running | `npm run dev` and keep it open |
-| `GET /mcp` → 405 | Expected: stateless endpoint, no stream | Use `POST`, or the console's Test endpoint |
+| `GET /mcp` → 405 | Expected: stateless endpoint, no stream | Use `POST` with a JSON-RPC body |
 | Claude connector fails to connect | `localhost` is not reachable from Claude | Deploy, then use the public HTTPS URL |
 | Claude connects but shows only text | Host build without MCP Apps support | Try Claude web/desktop, VS Code or ChatGPT |
 | Widget renders "no host" | The HTML was opened directly in a browser | It only works inside an MCP App host |

@@ -1,11 +1,15 @@
 /**
- * Console page: live preview, spec editor, client instructions and a real
- * handshake against /mcp so anyone can check the server from the same page.
+ * Console page: one chat panel.
+ *
+ * The first run asks for the Claude connector, because the live conversation
+ * runs there: the card in Claude sends each turn to the model over MCP. Once
+ * the visitor says the connector is in, the bar unlocks and the page shows the
+ * same card the widget renders — with scripted replies, labelled as a preview.
  */
-import { CANVAS_REPO, CANVAS_VERSION } from "../generated/version";
-import { renderView } from "../view/render";
-import type { View } from "../view/spec";
-import { CHAT_OPENING, PRESETS, type PresetKey } from "../view/samples";
+import { CANVAS_VERSION } from "../generated/version";
+import { renderView, type ChatTurn, type RenderHandlers } from "../view/render";
+import type { Block, View } from "../view/spec";
+import { PRESETS, type PresetKey } from "../view/samples";
 
 function must<T extends Element>(selector: string): T {
   const node = document.querySelector<T>(selector);
@@ -13,151 +17,83 @@ function must<T extends Element>(selector: string): T {
   return node;
 }
 
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className?: string,
+  text?: string,
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
 const isHttp = location.protocol === "http:" || location.protocol === "https:";
 const endpointUrl = isHttp ? `${location.origin}/mcp` : "http://localhost:3000/mcp";
 
-/* ---------------------------------------------------------------- endpoint */
+const stage = must<HTMLElement>("#stage");
+const preview = must<HTMLElement>("#preview");
+const chatInput = must<HTMLInputElement>("#demo-chat-input");
+const chatSend = must<HTMLButtonElement>("#demo-chat-send");
+const chatNote = must<HTMLElement>("#demo-chat-note");
+const presetBar = must<HTMLElement>("#presets");
+const versionEl = must<HTMLElement>("#version");
 
-const endpointEl = must<HTMLElement>("#endpoint");
-endpointEl.textContent = endpointUrl;
+/* ------------------------------------------------------------------ store */
 
-// Keep the snippets honest on whatever origin this is served from.
-for (const code of document.querySelectorAll<HTMLElement>("[id^='code-']")) {
-  code.textContent = (code.textContent ?? "").split("http://localhost:3000/mcp").join(endpointUrl);
-}
+const STORE_KEY = "canvas.connected";
 
-const health = must<HTMLElement>("#health");
-
-async function checkHealth(): Promise<void> {
-  if (!isHttp) {
-    health.textContent = "static preview";
-    health.dataset.state = "idle";
-    return;
-  }
+function storedConnection(): boolean {
   try {
-    const res = await fetch("/health", { headers: { accept: "application/json" } });
-    if (!res.ok) throw new Error(String(res.status));
-    const data: unknown = await res.json();
-    const name =
-      typeof data === "object" && data !== null && "name" in data
-        ? String((data as { name: unknown }).name)
-        : "canvas";
-    health.textContent = `${name} live`;
-    health.dataset.state = "ok";
-    // The server knows the version it was built from; prefer it over the constant.
-    if (typeof data === "object" && data !== null && "version" in data) {
-      const reported = String((data as { version: unknown }).version);
-      if (reported) systemVersion.textContent = `v${reported}`;
-    }
+    return localStorage.getItem(STORE_KEY) === "1";
   } catch {
-    health.textContent = "offline";
-    health.dataset.state = "error";
+    // Private mode can block storage; the gate still works for this visit.
+    return false;
   }
 }
 
-/* ------------------------------------------------------- system software */
-
-const systemVersion = must<HTMLElement>("#system-version");
-const systemState = must<HTMLElement>("#system-state");
-const systemNote = must<HTMLElement>("#system-note");
-const systemCheck = must<HTMLButtonElement>("#system-check");
-const systemCopy = must<HTMLButtonElement>("#system-copy");
-
-systemVersion.textContent = `v${CANVAS_VERSION}`;
-
-function setSystem(state: "idle" | "pending" | "ok" | "error", label: string): void {
-  systemState.dataset.state = state;
-  systemState.textContent = label;
-}
-
-function inlineCode(text: string): HTMLElement {
-  const element = document.createElement("code");
-  element.textContent = text;
-  return element;
-}
-
-/** Mirrors compareVersions in scripts/update.mjs: numeric parts, missing ones count as zero. */
-function isNewer(latest: string, current: string): boolean {
-  const parts = (value: string): number[] =>
-    value
-      .replace(/^v/i, "")
-      .split(/[-+]/)[0]!
-      .split(".")
-      .map((part) => Number.parseInt(part, 10) || 0);
-  const next = parts(latest);
-  const now = parts(current);
-  for (let index = 0; index < Math.max(next.length, now.length); index += 1) {
-    const one = next[index] ?? 0;
-    const other = now[index] ?? 0;
-    if (one !== other) return one > other;
-  }
-  return false;
-}
-
-async function checkUpdates(): Promise<void> {
-  systemCheck.disabled = true;
-  systemCopy.hidden = true;
-  setSystem("pending", "checking");
-  systemNote.textContent = "Asking GitHub for the current version…";
-
-  if (!isHttp) {
-    setSystem("idle", "static preview");
-    systemNote.textContent = "Open Canvas from the server to check for updates.";
-    systemCheck.disabled = false;
-    return;
-  }
-
+function storeConnection(value: boolean): void {
   try {
-    // The API, not raw.githubusercontent.com: the raw CDN can serve the file from
-    // before the last push for minutes, which reads as "up to date" just when a
-    // release lands.
-    const response = await fetch(
-      `https://api.github.com/repos/${CANVAS_REPO}/contents/package.json?ref=main&t=${Date.now()}`,
-      { cache: "no-store", headers: { accept: "application/vnd.github.raw+json" } },
-    );
-    if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
-    const remote: unknown = await response.json();
-    const latest =
-      typeof remote === "object" && remote !== null && "version" in remote
-        ? String((remote as { version: unknown }).version)
-        : "";
-    if (!latest) throw new Error("no version in the reply");
-
-    if (!isNewer(latest, CANVAS_VERSION)) {
-      setSystem("ok", "up to date");
-      systemNote.textContent = `Canvas ${CANVAS_VERSION} is the newest version. Future versions install from here — no new zip. An update replaces the files a release ships, keeps node_modules and rebuilds in place.`;
-      return;
-    }
-
-    setSystem("pending", `${latest} available`);
-    systemNote.replaceChildren(
-      document.createTextNode(
-        `Canvas ${latest} is out. Stop the server with Ctrl+C, then in this folder: `,
-      ),
-      inlineCode("node setup.mjs --update"),
-      document.createTextNode(" — or turn on automatic updates with "),
-      inlineCode("node setup.mjs --auto-update on"),
-      document.createTextNode("."),
-    );
-    systemCopy.hidden = false;
-  } catch (error) {
-    setSystem("idle", "could not check");
-    systemNote.replaceChildren(
-      document.createTextNode(
-        `Could not reach GitHub${error instanceof Error ? ` (${error.message})` : ""}. Update from Terminal with `,
-      ),
-      inlineCode("node setup.mjs --update"),
-      document.createTextNode("."),
-    );
-  } finally {
-    systemCheck.disabled = false;
+    if (value) localStorage.setItem(STORE_KEY, "1");
+    else localStorage.removeItem(STORE_KEY);
+  } catch {
+    // Nothing to do: the in-memory state is enough for this page.
   }
 }
 
-systemCheck.addEventListener("click", () => void checkUpdates());
-systemCopy.addEventListener("click", async () => {
-  const ok = await copyText("node setup.mjs --update");
-  flash(systemCopy, ok ? "Copied" : "Select + copy");
+let connected = storedConnection();
+let preset: PresetKey = "chat";
+let mode: "auto" | "dark" | "light" = "dark";
+let busy = false;
+let lastExtra: Block | undefined;
+let replyTimer = 0;
+let turnId = 0;
+
+/* ------------------------------------------------------------------ theme */
+
+const lightQuery = window.matchMedia("(prefers-color-scheme: light)");
+
+function applyTheme(): void {
+  const resolved = mode === "auto" ? (lightQuery.matches ? "light" : "dark") : mode;
+  stage.dataset.theme = resolved;
+  preview.dataset.theme = resolved;
+}
+
+for (const button of document.querySelectorAll<HTMLButtonElement>("#themes button")) {
+  button.addEventListener("click", () => {
+    const next = button.dataset.mode;
+    mode = next === "light" || next === "dark" ? next : "auto";
+    for (const sibling of document.querySelectorAll<HTMLButtonElement>("#themes button")) {
+      const active = sibling === button;
+      sibling.classList.toggle("is-active", active);
+      sibling.setAttribute("aria-pressed", String(active));
+    }
+    applyTheme();
+  });
+}
+
+lightQuery.addEventListener("change", () => {
+  if (mode === "auto") applyTheme();
 });
 
 /* ------------------------------------------------------------------- copy */
@@ -167,7 +103,7 @@ async function copyText(text: string): Promise<boolean> {
     await navigator.clipboard.writeText(text);
     return true;
   } catch {
-    // Clipboard API needs a secure context; fall back for plain http.
+    // The clipboard API needs a secure context; fall back for plain http.
   }
   const holder = document.createElement("textarea");
   holder.value = text;
@@ -186,8 +122,7 @@ async function copyText(text: string): Promise<boolean> {
   return ok;
 }
 
-function flash(button: HTMLButtonElement, label: string): void {
-  const original = button.textContent ?? "";
+function flash(button: HTMLButtonElement, label: string, original: string): void {
   button.textContent = label;
   button.disabled = true;
   window.setTimeout(() => {
@@ -196,257 +131,15 @@ function flash(button: HTMLButtonElement, label: string): void {
   }, 1200);
 }
 
-for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy-target]")) {
-  button.addEventListener("click", async () => {
-    const target = button.dataset.copyTarget ?? "";
-    const source = document.getElementById(target);
-    if (!source) return;
-    const value =
-      source instanceof HTMLTextAreaElement ? source.value : (source.textContent ?? "");
-    const ok = await copyText(value.trim());
-    flash(button, ok ? "Copied" : "Select + copy");
-  });
-}
+/* --------------------------------------------------------------- endpoint */
 
-/* ---------------------------------------------------------------- preview */
+type EndpointState = "checking" | "live" | "offline" | "static";
 
-const preview = must<HTMLElement>("#preview");
-const stage = must<HTMLElement>("#stage");
-const spec = must<HTMLTextAreaElement>("#spec");
-const specError = must<HTMLElement>("#spec-error");
-const presetBar = must<HTMLElement>("#presets");
+let endpointState: EndpointState = isHttp ? "checking" : "static";
+let endpointLabel = isHttp ? "checking" : "static preview";
+let connectStatus: HTMLElement | undefined;
 
-let preset: PresetKey = "chat";
-let mode: "auto" | "dark" | "light" = "dark";
-/** True while the spec editor holds text the user typed, not a rendered view. */
-let specEdited = false;
-
-const lightQuery = window.matchMedia("(prefers-color-scheme: light)");
-
-function applyTheme(): void {
-  const resolved = mode === "auto" ? (lightQuery.matches ? "light" : "dark") : mode;
-  stage.dataset.theme = resolved;
-  preview.dataset.theme = resolved;
-}
-
-/* ------------------------------------------------------------- demo chat */
-
-// A working chat in the preview: each message becomes a view whose first block
-// is a chat transcript — the same shape the model sends. The replies are
-// scripted in this browser; in Claude the text goes to Claude.
-const demoInput = must<HTMLInputElement>("#demo-chat-input");
-const demoSend = must<HTMLButtonElement>("#demo-chat-send");
-const demoNote = must<HTMLElement>("#demo-chat-note");
-const demoDefault = demoNote.textContent ?? "";
-
-const demoThread: Array<{ role: "user" | "model"; text: string }> = CHAT_OPENING.map(
-  (message) => ({ ...message }),
-);
-let demoBusy = false;
-
-const DEMO_REPLIES: Array<{ match: RegExp; reply: string }> = [
-  {
-    match: /\btalk\b|\bchat\b|\bsay\b|message/i,
-    reply:
-      "Yes. Type in this bar: your turn appears here, and the reply comes back as the next view. In Claude, the first one asks you to press Send.",
-  },
-  {
-    match: /install|setup|download|mac|windows|password/i,
-    reply:
-      "Unzip, then run setup-macos.command or setup-windows.cmd. One download, no admin password, and it updates itself after that.",
-  },
-  {
-    match: /connect|connector|claude|chatgpt|vscode|host/i,
-    reply:
-      "In Claude: Settings → Connectors → Add custom connector, paste the /mcp URL, choose No sign-in. The first message from a card asks you to press Send.",
-  },
-  {
-    match: /update|version|newer/i,
-    reply:
-      "Canvas checks GitHub when it starts. Press Check again above, or run node setup.mjs --update in the server folder.",
-  },
-];
-
-function demoReply(text: string): string {
-  for (const entry of DEMO_REPLIES) {
-    if (entry.match.test(text)) return entry.reply;
-  }
-  return "In Claude that message goes to Claude. The reply comes back as a render_ui call whose chat block repeats the thread — like this demo.";
-}
-
-function demoView(): View {
-  return {
-    eyebrow: "Live demo",
-    title: "Chat",
-    subtitle: "Scripted replies, the same view the model sends.",
-    accent: "#d7ff3e",
-    blocks: [{ type: "chat", messages: demoThread }],
-  };
-}
-
-function paintDemo(): void {
-  const view = demoView();
-  // Keep the spec panel in step with the chat: it is one render_ui call.
-  spec.value = JSON.stringify(view, null, 2);
-  specEdited = false;
-  clearError();
-  renderView(stage, view, {});
-  applyTheme();
-  preset = "chat";
-  markPreset();
-}
-
-function syncDemo(): void {
-  demoInput.disabled = demoBusy;
-  demoSend.disabled = demoBusy || demoInput.value.trim().length === 0;
-}
-
-function sendDemo(): void {
-  const text = demoInput.value.trim();
-  if (!text || demoBusy) return;
-  demoBusy = true;
-  demoInput.value = "";
-  syncDemo();
-  const replaced = specEdited;
-  demoThread.push({ role: "user", text });
-  paintDemo();
-  demoNote.textContent = "Typing…";
-  window.setTimeout(() => {
-    demoThread.push({ role: "model", text: demoReply(text) });
-    paintDemo();
-    demoBusy = false;
-    syncDemo();
-    demoNote.textContent = replaced
-      ? "Demo reply. The spec panel now shows this view, not your edit."
-      : "Demo reply. In Claude, this turn goes to Claude and comes back as a view.";
-  }, 650);
-}
-
-demoInput.addEventListener("input", () => {
-  demoNote.textContent = demoDefault;
-  syncDemo();
-});
-
-demoInput.addEventListener("keydown", (event) => {
-  if (event.key !== "Enter" || event.isComposing) return;
-  event.preventDefault();
-  sendDemo();
-});
-
-demoSend.addEventListener("click", sendDemo);
-
-void syncDemo();
-
-function showError(message: string): void {
-  specError.textContent = message;
-  specError.hidden = false;
-}
-
-function clearError(): void {
-  specError.hidden = true;
-  specError.textContent = "";
-}
-
-function paint(): void {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(spec.value);
-  } catch (error) {
-    showError(error instanceof Error ? error.message : "Invalid JSON");
-    return;
-  }
-  clearError();
-  try {
-    const view = renderView(stage, parsed, {});
-    if (!view) {
-      showError("A view needs at least one block in `blocks`.");
-      return;
-    }
-  } catch (error) {
-    showError(error instanceof Error ? error.message : "This view could not be rendered.");
-    return;
-  }
-  applyTheme();
-}
-
-function setSpec(value: unknown): void {
-  spec.value = JSON.stringify(value, null, 2);
-  specEdited = false;
-  paint();
-}
-
-function markPreset(): void {
-  for (const button of presetBar.querySelectorAll<HTMLButtonElement>("button")) {
-    button.classList.toggle("is-active", button.dataset.preset === preset);
-  }
-}
-
-for (const key of Object.keys(PRESETS) as PresetKey[]) {
-  const entry = PRESETS[key];
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = entry.label;
-  button.dataset.preset = key;
-  button.addEventListener("click", () => {
-    preset = key;
-    markPreset();
-    setSpec(entry.view);
-  });
-  presetBar.append(button);
-}
-
-for (const button of document.querySelectorAll<HTMLButtonElement>("#themes button")) {
-  button.addEventListener("click", () => {
-    const next = button.dataset.mode;
-    mode = next === "light" || next === "dark" ? next : "auto";
-    for (const sibling of document.querySelectorAll<HTMLButtonElement>("#themes button")) {
-      sibling.classList.toggle("is-active", sibling === button);
-    }
-    applyTheme();
-  });
-}
-
-lightQuery.addEventListener("change", () => {
-  if (mode === "auto") applyTheme();
-});
-
-spec.addEventListener("input", () => {
-  specEdited = true;
-  for (const button of presetBar.querySelectorAll<HTMLButtonElement>("button")) {
-    button.classList.remove("is-active");
-  }
-});
-
-must<HTMLButtonElement>("#render").addEventListener("click", paint);
-must<HTMLButtonElement>("#reset").addEventListener("click", () => {
-  preset = "chat";
-  markPreset();
-  setSpec(PRESETS.chat.view);
-});
-
-/* ------------------------------------------------------------------- tabs */
-
-const tabs = document.querySelectorAll<HTMLButtonElement>("[data-tab]");
-const panels = document.querySelectorAll<HTMLElement>("[data-panel]");
-
-function selectTab(key: string): void {
-  for (const tab of tabs) {
-    const on = tab.dataset.tab === key;
-    tab.classList.toggle("is-active", on);
-    tab.setAttribute("aria-selected", String(on));
-  }
-  for (const panel of panels) {
-    panel.classList.toggle("is-active", panel.dataset.panel === key);
-  }
-}
-
-for (const tab of tabs) {
-  tab.addEventListener("click", () => selectTab(tab.dataset.tab ?? "claude"));
-}
-
-/* -------------------------------------------------------------- handshake */
-
-type JsonRpcResponse = { result?: unknown; error?: { message?: string; code?: number } };
+type JsonRpcResponse = { result?: unknown; error?: { message?: string } };
 
 async function rpc(method: string, params: unknown, id: number): Promise<JsonRpcResponse> {
   const res = await fetch(endpointUrl, {
@@ -458,36 +151,24 @@ async function rpc(method: string, params: unknown, id: number): Promise<JsonRpc
     body: JSON.stringify({ jsonrpc: "2.0", id, method, ...(params === undefined ? {} : { params }) }),
   });
   const raw = await res.text();
-  if (!res.ok) throw new Error(`HTTP ${res.status} — ${raw.slice(0, 200)}`);
-  // The transport runs with `enableJsonResponse`, so every reply is plain JSON.
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return JSON.parse(raw) as JsonRpcResponse;
 }
 
-const probeButton = must<HTMLButtonElement>("#probe");
-const probeOut = must<HTMLElement>("#probe-out");
-const rawNodes: unknown[] = [];
-
-function readServerInfo(result: unknown): { name: string; version: string; protocol: string } {
-  if (typeof result !== "object" || result === null) return { name: "?", version: "", protocol: "?" };
-  const value = result as {
-    serverInfo?: { name?: unknown; version?: unknown };
-    protocolVersion?: unknown;
-  };
-  return {
-    name: typeof value.serverInfo?.name === "string" ? value.serverInfo.name : "?",
-    version: typeof value.serverInfo?.version === "string" ? value.serverInfo.version : "",
-    protocol: typeof value.protocolVersion === "string" ? value.protocolVersion : "?",
-  };
+function paintEndpointState(): void {
+  if (!connectStatus) return;
+  connectStatus.textContent = endpointLabel;
+  connectStatus.dataset.state = endpointState;
 }
 
-probeButton.addEventListener("click", async () => {
-  probeButton.disabled = true;
-  probeOut.hidden = false;
-  probeOut.textContent = `calling ${endpointUrl} …`;
-  rawNodes.length = 0;
-  const lines: string[] = [];
-  const started = performance.now();
-
+async function probeEndpoint(): Promise<void> {
+  versionEl.textContent = `v${CANVAS_VERSION}`;
+  if (!isHttp) {
+    endpointState = "static";
+    endpointLabel = "static preview";
+    paintEndpointState();
+    return;
+  }
   try {
     const init = await rpc(
       "initialize",
@@ -498,42 +179,438 @@ probeButton.addEventListener("click", async () => {
       },
       1,
     );
-    rawNodes.push(init);
     if (init.error) throw new Error(init.error.message ?? "initialize failed");
-    const info = readServerInfo(init.result);
-    lines.push(`initialize      → ${info.name} ${info.version} · protocol ${info.protocol}`);
+    const info = (init.result ?? {}) as { serverInfo?: { version?: unknown } };
+    if (typeof info.serverInfo?.version === "string") {
+      versionEl.textContent = `v${info.serverInfo.version}`;
+    }
 
     const list = await rpc("tools/list", {}, 2);
-    rawNodes.push(list);
     if (list.error) throw new Error(list.error.message ?? "tools/list failed");
-    const tools = (list.result as { tools?: Array<{ name?: string }> } | undefined)?.tools ?? [];
-    lines.push(`tools/list      → ${tools.map((tool) => tool.name ?? "?").join(", ") || "none"}`);
-
-    const read = await rpc("resources/read", { uri: "ui://canvas/view.html" }, 3);
-    rawNodes.push(read);
-    if (read.error) throw new Error(read.error.message ?? "resources/read failed");
-    const contents =
-      (read.result as { contents?: Array<{ mimeType?: string; text?: string }> } | undefined)?.contents ?? [];
-    const first = contents[0];
-    const size = ((first?.text?.length ?? 0) / 1024).toFixed(1);
-    lines.push(`resources/read  → ${first?.mimeType ?? "?"} · ${size} kB`);
-    lines.push(`total           → ${Math.round(performance.now() - started)} ms`);
-  } catch (error) {
-    lines.push("");
-    lines.push(`error           → ${error instanceof Error ? error.message : String(error)}`);
-  } finally {
-    const raw = JSON.stringify(rawNodes, null, 2);
-    lines.push("");
-    lines.push("raw responses");
-    lines.push(raw.length > 2600 ? `${raw.slice(0, 2600)}\n… truncated` : raw);
-    probeOut.textContent = lines.join("\n");
-    probeButton.disabled = false;
+    const tools = (list.result as { tools?: unknown[] } | undefined)?.tools ?? [];
+    endpointState = "live";
+    endpointLabel = `live · ${tools.length} tools`;
+  } catch {
+    endpointState = "offline";
+    endpointLabel = "offline";
   }
+  paintEndpointState();
+}
+
+/* ------------------------------------------------------------ demo thread */
+
+const GREETING =
+  "You're set. This page previews the card; in Claude, every message from this bar goes to Claude over MCP. Ask for a chart or a table to see a reply.";
+
+let thread: ChatTurn[] = [{ role: "model", text: GREETING }];
+
+const REPLIES: Array<{ match: RegExp; reply: () => { text: string; extra?: Block } }> = [
+  {
+    match: /\bclaude\b|mcp|connector|how (does|do)|how it works|connect/i,
+    reply: () => ({
+      text: "This page is the card; Claude is the AI. In Claude, each turn from this bar goes to Claude over MCP. Claude calls render_ui and the view comes back here.",
+    }),
+  },
+  {
+    match: /install|download|setup|zip|password|mac|windows/i,
+    reply: () => ({
+      text: "For Claude you install nothing. Add the MCP address once as a connector, choose No sign-in, and the card appears in your chat.",
+    }),
+  },
+  {
+    match: /price|cost|free|pay/i,
+    reply: () => ({
+      text: "Canvas is free and open source. No keys, no database, no account.",
+    }),
+  },
+  {
+    match: /chart|graph|number|stat|dashboard|metric/i,
+    reply: () => ({
+      text: "Here is a chart block under the thread. The model sends this whole view in one call.",
+      extra: {
+        type: "chart",
+        title: "This week",
+        unit: "%",
+        series: [
+          { label: "Mon", value: 38 },
+          { label: "Tue", value: 52 },
+          { label: "Wed", value: 47 },
+          { label: "Thu", value: 71 },
+          { label: "Fri", value: 86 },
+        ],
+      },
+    }),
+  },
+  {
+    match: /table|compare|rows|list/i,
+    reply: () => ({
+      text: "A table sits under the thread the same way.",
+      extra: {
+        type: "table",
+        columns: ["Item", "Owner", "Status"],
+        rows: [
+          ["Pricing copy", "Mira", "In review"],
+          ["Refund edge case", "Dev", "Open"],
+          ["Tax table", "Sam", "Open"],
+        ],
+      },
+    }),
+  },
+  {
+    match: /who are you|your name/i,
+    reply: () => ({
+      text: "I am the demo reply on this page. The real answer comes from Claude when this card runs inside Claude.",
+    }),
+  },
+];
+
+function replyFor(text: string): { text: string; extra?: Block } {
+  for (const entry of REPLIES) {
+    if (entry.match.test(text)) return entry.reply();
+  }
+  return {
+    text: "In Claude that message goes to Claude, and the answer comes back as a view in this card. On this page the reply is scripted; the card is the same.",
+  };
+}
+
+/* ---------------------------------------------------------------- helpers */
+
+function scrollThread(): void {
+  for (const node of stage.querySelectorAll<HTMLElement>(".cv-thread")) {
+    node.scrollTop = node.scrollHeight;
+  }
+}
+
+function addTypingRow(): void {
+  const threadEl = stage.querySelector<HTMLElement>(".cv-thread");
+  if (!threadEl) return;
+  const row = el("div", "cv-turn cv-turn-model");
+  const bubble = el("p", "cv-turn-text cv-typing");
+  bubble.setAttribute("aria-label", "Typing");
+  bubble.append(el("i"), el("i"), el("i"));
+  row.append(el("span", "cv-turn-label", "AI"), bubble);
+  threadEl.append(row);
+  threadEl.scrollTop = threadEl.scrollHeight;
+}
+
+function noteWithLink(textBefore: string): void {
+  const link = el("a", undefined, "Open Claude ↗");
+  link.href = "https://claude.ai/new";
+  link.target = "_blank";
+  link.rel = "noreferrer";
+
+  const disconnect = el("button", "note-link", "Disconnect");
+  disconnect.type = "button";
+  disconnect.addEventListener("click", () => {
+    connected = false;
+    storeConnection(false);
+    turnId += 1;
+    window.clearTimeout(replyTimer);
+    thread = [{ role: "model", text: GREETING }];
+    busy = false;
+    lastExtra = undefined;
+    paintPreset("chat");
+    syncControls();
+    defaultNote();
+    chatInput.value = "";
+    stage.querySelector<HTMLButtonElement>(".connect-actions .cv-button-primary")?.focus();
+  });
+
+  chatNote.replaceChildren(
+    document.createTextNode(textBefore),
+    document.createElement("br"),
+    link,
+    document.createTextNode(" · "),
+    disconnect,
+  );
+}
+
+function defaultNote(): void {
+  if (!connected) {
+    chatNote.textContent = "Connect Claude once. After that, this bar is the chat.";
+    return;
+  }
+  noteWithLink("Preview replies here. In Claude, every turn goes to Claude over MCP.");
+}
+
+function setNote(text: string): void {
+  chatNote.textContent = text;
+}
+
+function syncControls(): void {
+  chatInput.disabled = !connected;
+  chatInput.placeholder = connected ? "Message Claude…" : "Connect Claude to start";
+  chatSend.disabled = !connected || busy || chatInput.value.trim().length === 0;
+}
+
+/* -------------------------------------------------------------- the card */
+
+function chatView(): View {
+  const blocks: Block[] = [{ type: "chat", messages: thread }];
+  if (lastExtra) blocks.push(lastExtra);
+  return {
+    eyebrow: "Preview",
+    title: "Chat",
+    subtitle: "The same card Claude draws in.",
+    accent: "#d7ff3e",
+    blocks,
+  };
+}
+
+const handlers: RenderHandlers = {
+  onAction(item) {
+    if (!connected) {
+      paintPreset("chat");
+      return;
+    }
+    send(item.prompt ?? item.label);
+  },
+  onSubmit(_formId, _values, summary) {
+    if (!connected) {
+      paintPreset("chat");
+      return;
+    }
+    send(summary);
+  },
+};
+
+function paintChat(): void {
+  renderView(stage, chatView(), handlers);
+  scrollThread();
+  if (busy) addTypingRow();
+  syncControls();
+}
+
+function send(text: string): void {
+  const clean = text.trim();
+  if (!clean || busy) return;
+  if (!connected) {
+    paintPreset("chat");
+    return;
+  }
+  if (preset !== "chat") {
+    preset = "chat";
+    markPreset();
+  }
+  busy = true;
+  lastExtra = undefined;
+  thread.push({ role: "user", text: clean });
+  paintChat();
+  setNote("Typing…");
+  const ticket = (turnId += 1);
+  window.clearTimeout(replyTimer);
+  replyTimer = window.setTimeout(() => {
+    if (!connected || ticket !== turnId) return;
+    const reply = replyFor(clean);
+    thread.push({ role: "model", text: reply.text });
+    lastExtra = reply.extra;
+    busy = false;
+    if (preset === "chat") paintChat();
+    else syncControls();
+    defaultNote();
+    if (preset === "chat") chatInput.focus();
+  }, 700);
+}
+
+/* ------------------------------------------------------------- connect UI */
+
+function step(number: number, parts: Array<string | HTMLElement>): HTMLLIElement {
+  const item = el("li", "connect-step");
+  item.append(el("span", "connect-num", String(number)));
+  const text = el("p");
+  for (const part of parts) {
+    if (typeof part === "string") text.append(document.createTextNode(part));
+    else text.append(part);
+  }
+  item.append(text);
+  return item;
+}
+
+function strong(text: string): HTMLElement {
+  return el("strong", undefined, text);
+}
+
+function note(parts: Array<string | HTMLElement>): HTMLParagraphElement {
+  const element = el("p", "connect-note");
+  for (const part of parts) {
+    if (typeof part === "string") element.append(document.createTextNode(part));
+    else element.append(part);
+  }
+  return element;
+}
+
+function paintConnect(): void {
+  connectStatus = undefined;
+
+  const card = el("div", "cv connect");
+  const head = el("header", "cv-head");
+  head.append(
+    el("p", "cv-eyebrow", "Connect"),
+    el("h2", "cv-title", "Connect your AI"),
+    el("p", "cv-subtitle", "This card is the chat. Claude is the AI."),
+  );
+
+  const blocks = el("div", "cv-blocks");
+
+  /* endpoint + live state */
+  const endpoint = el("div", "connect-endpoint");
+  const endpointHead = el("div", "connect-endpoint-head");
+  const status = el("span", "connect-status", endpointLabel);
+  status.dataset.state = endpointState;
+  connectStatus = status;
+  endpointHead.append(el("span", "connect-label", "MCP address"), status);
+
+  const address = el("div", "connect-address");
+  address.append(el("code", undefined, endpointUrl));
+  const copy = el("button", "connect-copy", "Copy");
+  copy.type = "button";
+  copy.addEventListener("click", async () => {
+    const ok = await copyText(endpointUrl);
+    flash(copy, ok ? "Copied" : "Select + copy", "Copy");
+  });
+  address.append(copy);
+  endpoint.append(endpointHead, address);
+  blocks.append(endpoint);
+
+  /* the three steps */
+  const steps = el("ol", "connect-steps");
+  steps.append(
+    step(1, ["In Claude, open ", strong("Settings → Connectors"), ", then ", strong("Add → Custom → Web"), "."]),
+    step(2, [
+      "Name it ",
+      strong("Canvas"),
+      ", paste the MCP address, and set authentication to ",
+      strong("No sign-in"),
+      ".",
+    ]),
+    step(3, [
+      "In a chat, turn the connector on and ask ",
+      strong("“Open Canvas.”"),
+      " The card appears with this bar. Type in it, and the turn goes to Claude over MCP.",
+    ]),
+  );
+  blocks.append(steps);
+
+  /* actions */
+  const actions = el("div", "connect-actions");
+  const labels: Record<EndpointState, string> = {
+    checking: "Checking the server…",
+    live: "I connected it — open the chat",
+    offline: "Server is not running",
+    static: "Open from the Canvas server",
+  };
+  const unlock = el("button", "cv-button cv-button-primary", labels[endpointState]);
+  unlock.type = "button";
+  unlock.disabled = endpointState !== "live";
+  unlock.addEventListener("click", () => {
+    connected = true;
+    storeConnection(true);
+    turnId += 1;
+    window.clearTimeout(replyTimer);
+    thread = [{ role: "model", text: GREETING }];
+    paintPreset("chat");
+    syncControls();
+    defaultNote();
+    chatInput.focus();
+  });
+
+  const settings = el("a", "cv-button cv-button-ghost", "Claude settings ↗");
+  settings.href = "https://claude.ai/settings/connectors";
+  settings.target = "_blank";
+  settings.rel = "noreferrer";
+
+  actions.append(unlock, settings);
+  blocks.append(actions);
+
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+  const guidance =
+    endpointState === "live"
+      ? local
+        ? "claude.ai cannot reach localhost, so deploy first or use VS Code."
+        : "This address is public and ready for Claude."
+      : endpointState === "checking"
+        ? "Checking that the MCP server answers."
+        : endpointState === "static"
+          ? "Open this page from the Canvas server to get a working MCP address."
+          : "The MCP server did not answer. Start Canvas with node setup.mjs, then reload.";
+  blocks.append(
+    note([
+      "No install and no key. ",
+      guidance,
+      endpointState === "live" ? " The live chat is the same card inside Claude." : "",
+    ]),
+  );
+
+  card.append(head, blocks);
+  stage.replaceChildren(card);
+  applyTheme();
+  syncControls();
+}
+
+/* ---------------------------------------------------------------- presets */
+
+function markPreset(): void {
+  for (const button of presetBar.querySelectorAll<HTMLButtonElement>("button")) {
+    const active = button.dataset.preset === preset;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
+  }
+}
+
+function paintPreset(key: PresetKey): void {
+  preset = key;
+  markPreset();
+  if (key === "chat") {
+    if (connected) paintChat();
+    else paintConnect();
+    return;
+  }
+  renderView(stage, PRESETS[key].view, handlers);
+  applyTheme();
+  syncControls();
+}
+
+for (const key of Object.keys(PRESETS) as PresetKey[]) {
+  const entry = PRESETS[key];
+  const button = el("button", undefined, entry.label);
+  button.type = "button";
+  button.dataset.preset = key;
+  button.setAttribute("aria-pressed", "false");
+  button.addEventListener("click", () => paintPreset(key));
+  presetBar.append(button);
+}
+
+/* ------------------------------------------------------------------- chat */
+
+chatSend.addEventListener("click", () => {
+  if (!connected || busy) return;
+  const text = chatInput.value;
+  chatInput.value = "";
+  syncControls();
+  send(text);
+});
+
+chatInput.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || event.isComposing) return;
+  event.preventDefault();
+  if (!connected || busy) return;
+  const text = chatInput.value;
+  chatInput.value = "";
+  syncControls();
+  send(text);
+});
+
+chatInput.addEventListener("input", () => {
+  defaultNote();
+  syncControls();
 });
 
 /* ------------------------------------------------------------------- boot */
 
-markPreset();
-setSpec(PRESETS.chat.view);
-void checkHealth();
-void checkUpdates();
+versionEl.textContent = `v${CANVAS_VERSION}`;
+paintPreset("chat");
+syncControls();
+defaultNote();
+void probeEndpoint().then(() => {
+  if (preset === "chat" && !connected) paintConnect();
+});

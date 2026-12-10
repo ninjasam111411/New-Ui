@@ -97,8 +97,8 @@ rebuilds. The console, the endpoint and the port stay the same.
 | `node setup.mjs --version` | print just the version |
 | `node setup.mjs --no-update-check` | skip the check for this run |
 
-The console page shows the same version under **System software**, with **Check again** and a copy
-button for the update command.
+The chat panel shows the running version in its footer. Updates still install in Terminal: a
+browser cannot rebuild the server.
 
 If a new version does not install or build, Canvas puts the previous one back, keeps starting on
 it, and skips that release until a newer one is out. Stop a running server with Ctrl+C before
@@ -116,6 +116,11 @@ To see the card, connect a host that renders MCP Apps:
   card, older ones show the summary.
 - **ChatGPT** takes the deployed server as a custom app (Settings → Apps & Connectors, developer
   mode); custom apps depend on your plan.
+
+The page at `/` is the same flow in one panel. It gives the connector steps, shows whether `/mcp`
+answers, then opens a preview of the card. The live chat runs in Claude: a web page cannot sign in
+to your Claude account, and the card in Claude is the same UI. The **Open Claude** link in the
+panel goes there.
 
 **Claude Code** connects to localhost but is text only: it calls the tools and prints the summary,
 not the card.
